@@ -54,7 +54,7 @@ function setup(v){
 }
 function draw(v){
   const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
-  el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar'}</button><label class="subtab">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${S.edit&&v!='checklist'?'<button class="subtab" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
+  el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<label class="soft-button">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${S.edit&&v!='checklist'?'<button class="soft-button" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
   if(v!='precos'&&v!='boxcards'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
   const terms=norm(f.q).split(' ').filter(Boolean);
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
@@ -70,7 +70,7 @@ function draw(v){
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
     return `<article class="card-item" data-code="${code}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
-    <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-label="Lista de desejos">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
+    <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(c.boxes[0])}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
@@ -82,6 +82,18 @@ function draw(v){
   grid.querySelectorAll('.card-item').forEach(a=>io.observe(a));
 }
 const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
+function setHeartUI(code,on){
+  document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
+    const button=card.querySelector('[data-act="heart"]');if(!button)return;
+    button.classList.toggle('active',on);button.textContent=on?'♥':'♡';button.setAttribute('aria-pressed',String(on));
+    button.setAttribute('aria-label',on?'Remover da lista de desejos':'Adicionar à lista de desejos');
+  });
+}
+function setHeartCount(code,count){
+  document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
+    const label=card.querySelector('.card-price small');if(label)label.textContent=`♥ ${count||0}`;
+  });
+}
 
 /* imagens: mesmo esquema do site pessoal (reduz, salva no Firestore, carrega só na tela) */
 const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
@@ -182,7 +194,7 @@ document.addEventListener('click',async e=>{
     if(!S.user)return toast('Ainda conectando…');
     if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
-      on?S.wish.add(code):S.wish.delete(code);return redraw()}
+      on?S.wish.add(code):S.wish.delete(code);setHeartUI(code,on);b.disabled=false;return}
     const q=Math.max(0,(S.own[code]||0)+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];draw('checklist');
     await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q:S.own});
   }catch(err){console.error(err);b.disabled=false;toast('Não foi possível salvar.')}
@@ -198,7 +210,7 @@ const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersect
   const im=new Image();im.alt='';im.onload=()=>e.target.append(im);im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'300px'});
 function drawBoxes(){
   const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit;
-  const tools=S.admin?`<div class="chips tools"><button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar logos'}</button><label class="subtab">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
+  const tools=S.admin?`<div class="chips tools"><label class="soft-button">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
   el.innerHTML=tools+[...new Set(boxes.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(S.txt['grupo_'+slug(g)]??(GRUPOS[g]||g))}${pen('grupoedit',`data-g="${esc(g)}"`)}</h3><div class="box-grid">`
     +boxes.filter(b=>meta[b].group==g).map(b=>`<div class="box-tile" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div class="box-name">${esc(b)}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
   el.querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
@@ -306,8 +318,6 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 `.blocos:not(:empty){margin-bottom:18px}.bloco{margin:0 0 12px;padding:18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .bloco h3{margin:0 0 4px;font-size:17px}.bloco p{margin:6px 0 0;color:var(--ink);font-size:14px;line-height:1.65;white-space:pre-wrap}
 .bloco-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.bloco-tools .soft-button{width:auto;margin:0;padding:6px 10px;font-size:12px}`}));
-const fab=document.createElement('button');fab.className='primary-button';
-fab.style.cssText='position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 6px 20px #0003;display:none';document.body.append(fab);fab.onclick=()=>setEdit(!S.edit);
 const saveTxt=o=>F.setDoc(F.doc(db,'meta','textos'),o,{merge:true});
 const statics=()=>[...document.querySelectorAll('.page')].flatMap(p=>[...p.querySelectorAll('.page-heading h2,.page-heading p,.empty-state h3,.empty-state p,#boxDetail > h3')].map((el,i)=>({el,key:`${p.id}_${el.tagName.toLowerCase()}${i}`})));
 function drawTexts(){
@@ -343,7 +353,7 @@ function drawBlocks(){
   });
 }
 function refreshAdmin(){
-  fab.style.display=S.admin?'':'none';fab.textContent=S.edit?'✅ Pronto':'✏️ Modo edição';
+  const edit=$('#adminEdit');edit.hidden=!S.admin;edit.textContent=S.edit?'✓ Pronto':'✏️ Editar';edit.setAttribute('aria-pressed',String(S.edit));
   drawTexts();drawBlocks();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b);
 }
 function setEdit(on){S.edit=on;redraw();drawBoxes();refreshAdmin()}
@@ -469,7 +479,7 @@ if(FIREBASE.apiKey){
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
-  col('coracoes',(k,d)=>S.hearts[fx(k)]=d.n);F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[fx(d.id)]=d.data());redraw()});
+  F.onSnapshot(F.collection(db,'coracoes'),s=>{s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})});F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[fx(d.id)]=d.data());redraw()});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};drawTexts();drawBlocks()});
