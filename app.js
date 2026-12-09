@@ -47,7 +47,7 @@ const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');l
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
-const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCode:'',request:null};
+const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
@@ -375,34 +375,26 @@ async function loadSellerRequests(){
 }
 async function sellers(){return drawStore()}
 const shopMoney=c=>money((Number(c)||0)/100),shopCard=code=>cards.get(code);
-const validShopContact=value=>{const s=String(value||'').trim(),digits=s.replace(/\D/g,'');return (digits.length>=10&&digits.length<=15)||/^https?:\/\//i.test(s)||/^(wa\.me|api\.whatsapp\.com\/send)/i.test(s)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)};
+const validShopContact=value=>{const s=String(value||'').trim(),digits=s.replace(/\D/g,'');return /^[+\d\s().-]+$/.test(s)&&digits.length>=10&&digits.length<=15};
 const shopCardInfo=code=>{const c=shopCard(code);return c?`${c.code} · ${c.n} · ${c.r}`:code};
 function shopContactUrl(contact,message){
-  const raw=String(contact||'').trim(),encoded=encodeURIComponent(message),digits=raw.replace(/\D/g,'');
-  if(/^(https?:\/\/)?(wa\.me|api\.whatsapp\.com\/send)/i.test(raw)){
-    const url=raw.startsWith('http')?raw:`https://${raw}`;return `${url}${url.includes('?')?'&':'?'}text=${encoded}`;
-  }
-  if(digits.length>=10&&digits.length<=15){const phone=(digits.length===10||digits.length===11)?`55${digits}`:digits;return `https://wa.me/${phone}?text=${encoded}`}
-  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw))return `mailto:${raw}?subject=${encodeURIComponent('Reserva de cartas Lixie')}&body=${encoded}`;
-  return raw;
+  const digits=String(contact||'').replace(/\D/g,'');if(digits.length<10||digits.length>15)return '';
+  const phone=(digits.length===10||digits.length===11)?`55${digits}`:digits;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 function shopMessage(seller,mode){
   const rows=Object.entries(SHOP.cart).filter(([,n])=>n>0).map(([code,n])=>`• ${n}x ${shopCardInfo(code)}`);
   const have=Object.entries(SHOP.have).filter(([,n])=>n>0).map(([code,n])=>`• ${n}x ${shopCardInfo(code)}`);
   const total=Object.entries(SHOP.cart).reduce((sum,[code,n])=>sum+(SHOP.offers.find(o=>o.codigo===code)?.preco||0)*n,0);
+  if(mode==='Contato')return `Olá, ${seller.nome}! Vi seu anúncio na Loja Lixie e gostaria de conversar.`;
   if(mode==='Troca')return `Olá, ${seller.nome}! Quero conversar sobre uma troca.\n\nCartas que procuro:\n${rows.length?rows.join('\n'):'(vou combinar com você)'}\n\nCartas que posso oferecer:\n${have.length?have.join('\n'):'Ainda vou te contar quais cartas tenho disponíveis.'}`;
   return `Olá, ${seller.nome}! Gostaria de reservar estas cartas:\n\n${rows.join('\n')}\n\nTotal estimado: ${shopMoney(total)}\nVocê pode confirmar a disponibilidade?`;
 }
-async function contactShopSeller(mode){
-  const seller=SHOP.profile,message=shopMessage(seller,mode),raw=String(seller.contato||'').trim();
-  let url=shopContactUrl(raw,message);
-  if(/^https?:\/\//.test(url)&&url===raw&&!/wa\.me|whatsapp\.com/i.test(raw)){
-    window.open(url,'_blank','noopener');
-    try{await navigator.clipboard.writeText(message);toast('Mensagem copiada. Abrindo o contato do vendedor.')}
-    catch{toast('Abra o contato e copie sua mensagem pelo resumo.')}
-    return;
-  }
-  if(url)window.open(url,'_blank','noopener');else toast('O contato do vendedor está incompleto.');
+async function contactShopSeller(mode,uid=''){
+  const seller=uid?SHOP.profiles.find(p=>p.uid===uid):SHOP.profile;
+  if(!seller)return toast('Não foi possível abrir o contato deste vendedor.');
+  const url=shopContactUrl(seller.contato,shopMessage(seller,mode));
+  if(url)window.open(url,'_blank','noopener');else toast('Este vendedor ainda não cadastrou o WhatsApp.');
 }
 async function drawStore(){
   const el=$('#storeContent');if(!el)return;
@@ -425,7 +417,7 @@ async function drawStore(){
 }
 function shopSellerCard(p,offers){
   const featured=(p.destaques||[]).map(code=>offers.find(o=>o.codigo===code)).filter(o=>o&&o.quantidade>0).slice(0,3),owner=S.user?.uid===p.uid;
-  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p><p>${p.contato?esc(p.contato):'<span class="muted">Contato não informado</span>'}</p>${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div>${featured.length?`<div class="shop-featured">${featured.map(o=>{const c=shopCard(o.codigo),photo=c?S.cache[id(c.code)]:'';return `<div class="shop-feature">${photo?`<img src="${esc(photo)}" alt="">`:`<div class="shop-feature-placeholder">${esc(o.codigo)}</div>`}<span>${esc(o.codigo)}</span><span>${shopMoney(o.preco)}</span></div>`}).join('')}</div>`:'<div></div>'}</div><div class="shop-seller-actions"><button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}</div></article>`
+  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${p.contato?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato ↗</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div>${featured.length?`<div class="shop-featured">${featured.map(o=>{const c=shopCard(o.codigo),photo=c?S.cache[id(c.code)]:'';return `<div class="shop-feature">${photo?`<img src="${esc(photo)}" alt="">`:`<div class="shop-feature-placeholder">${esc(o.codigo)}</div>`}<span>${esc(o.codigo)}</span><span>${shopMoney(o.preco)}</span></div>`}).join('')}</div>`:'<div></div>'}</div><div class="shop-seller-actions"><button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}</div></article>`
 }
 async function openShopSeller(uid,manage=false){
   if(!uid)return toast('Não foi possível identificar o anúncio. Volte à Loja e tente novamente.');
@@ -433,14 +425,14 @@ async function openShopSeller(uid,manage=false){
     if(!p.exists())return toast('Esse anúncio não está disponível.');
     const profile={uid,...p.data()},o=await F.getDocs(F.collection(db,'lojas',uid,'ofertas'));let wanted=[];
     if(profile.aceitaTroca)try{const w=await F.getDocs(F.collection(db,'lojas',uid,'quer'));wanted=w.docs.map(d=>d.data())}catch(err){console.warn('Não foi possível carregar as cartas procuradas pelo vendedor.',err)}
-    SHOP.page='seller';SHOP.sellerId=uid;SHOP.manage=manage;SHOP.profile=profile;SHOP.offers=o.docs.map(d=>d.data());SHOP.wantedCards=wanted;SHOP.mode='Venda';SHOP.step='select';SHOP.q='';SHOP.box='';SHOP.rarity='';SHOP.cart={};SHOP.have={};SHOP.want={};SHOP.pendingPhoto='';drawShopSeller();
+    SHOP.page='seller';SHOP.sellerId=uid;SHOP.manage=manage;SHOP.profile=profile;SHOP.offers=o.docs.map(d=>d.data());SHOP.wantedCards=wanted;SHOP.mode='Venda';SHOP.step='select';SHOP.q='';SHOP.box='';SHOP.rarity='';SHOP.cart={};SHOP.have={};SHOP.want={};SHOP.pendingPhoto='';SHOP.pickedCodes=[];drawShopSeller();
   }catch(err){console.error('Falha ao abrir anúncio da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou o acesso a este anúncio. Confira as regras publicadas.':'Não foi possível abrir o anúncio.')}
 }
 function drawShopSeller(){
   const el=$('#storeContent'),p=SHOP.profile;if(!el||!p)return;
   if(!p.aceitaTroca)SHOP.mode='Venda';
   const own=S.user?.uid===p.uid,canEdit=own||S.admin;
-  el.innerHTML=`<button class="soft-button" data-shop="back">← Voltar à Loja</button><div class="shop-panel shop-detail" style="margin-top:14px"><div class="shop-seller-main shop-detail-main"><div class="shop-avatar">${p.foto?`<img src="${esc(SHOP.pendingPhoto||p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p><p>${p.contato?esc(p.contato):'<span class="muted">Contato não informado</span>'}</p>${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div></div>${canEdit?`<div class="shop-seller-actions shop-detail-actions"><button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">${SHOP.manage?'Ver anúncio':'Editar anúncio'}</button></div>`:''}
+  el.innerHTML=`<button class="soft-button" data-shop="back">← Voltar à Loja</button><div class="shop-panel shop-detail" style="margin-top:14px"><div class="shop-seller-main shop-detail-main"><div class="shop-avatar">${p.foto?`<img src="${esc(SHOP.pendingPhoto||p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${p.contato?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato ↗</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div></div>${canEdit?`<div class="shop-seller-actions shop-detail-actions"><button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">${SHOP.manage?'Ver anúncio':'Editar anúncio'}</button></div>`:''}
   ${SHOP.manage&&canEdit?drawShopManager(p):`${p.aceitaTroca?`<div class="shop-subnav"><button class="subtab ${SHOP.mode==='Venda'?'active':''}" data-shop="mode" data-mode="Venda">Venda</button><button class="subtab ${SHOP.mode==='Troca'?'active':''}" data-shop="mode" data-mode="Troca">Troca</button></div>`:''}${SHOP.mode==='Venda'?drawShopSales():drawShopTrade()}`}</div>`;
   if(!SHOP.manage)renderShopResults();
 }
@@ -469,8 +461,8 @@ function renderShopResults(){
 }
 function drawShopManager(p){
   const canEdit=S.admin||S.user?.uid===p.uid;if(!canEdit)return '';
-  return `<section class="shop-panel shop-editor"><div class="shop-section-heading"><div><h3>Perfil do vendedor</h3><p>Essas informações aparecem para quem visita seu anúncio.</p></div></div><div class="shop-form-grid"><label>Nome público<input class="control" id="spName" maxlength="40" value="${esc(p.nome||'')}"></label><label>Contato (WhatsApp, e-mail ou link)<input class="control" id="spContact" maxlength="180" value="${esc(p.contato||'')}" placeholder="Ex.: WhatsApp com DDD"></label><label>Aceita trocas?<select class="control" id="spTrade"><option value="no"${p.aceitaTroca?'':' selected'}>Não</option><option value="yes"${p.aceitaTroca?' selected':''}>Sim</option></select></label><label>Foto do perfil<input class="control shop-file" type="file" accept="image/*" data-shop-photo></label><label class="wide">Texto do anúncio<textarea class="control" id="spBio" maxlength="600" rows="3" style="height:auto;padding:10px" placeholder="Conte algo sobre suas cartas ou como prefere combinar.">${esc(p.apresentacao||'')}</textarea></label></div><div class="shop-form-actions"><button class="primary-button" data-shop="save-profile">Salvar perfil</button></div></section>
-  <section class="shop-panel shop-editor"><div class="shop-section-heading"><div><h3>Adicionar uma carta</h3><p>Escolha a carta, informe o preço e o estoque.</p></div></div><div class="shop-form-grid"><label class="wide">Pesquisar por código ou personagem<input class="control" data-shop-code-search autocomplete="off" placeholder="Ex.: YH-F01-001 ou Twilight"></label><div id="shopCodeSuggestions" class="shop-code-suggestions wide"></div><p class="shop-selected wide">Selecionada: <b>${SHOP.pickedCode?esc(shopCardInfo(SHOP.pickedCode)):'nenhuma'}</b></p><label>Preço em reais<input class="control" type="text" id="spPrice" inputmode="decimal" autocomplete="off" placeholder="Ex.: 12,50"></label><label>Quantidade disponível<input class="control" type="number" id="spQty" min="1" max="999" step="1" value="1"></label></div><div class="shop-form-actions"><button class="primary-button" data-shop="add-offer">Adicionar à venda</button>${p.aceitaTroca?'<button class="soft-button" data-shop="add-wanted">Adicionar ao que procuro</button>':''}</div><p class="shop-note">Use vírgula ou ponto nos centavos. Para editar uma carta já anunciada, altere os campos abaixo e salve.</p></section>
+  return `<section class="shop-panel shop-editor"><div class="shop-section-heading"><div><h3>Perfil do vendedor</h3><p>Essas informações aparecem para quem visita seu anúncio.</p></div></div><div class="shop-form-grid"><label>Nome público<input class="control" id="spName" maxlength="40" value="${esc(p.nome||'')}"></label><label>WhatsApp com DDD<input class="control" id="spContact" type="tel" inputmode="tel" maxlength="22" value="${esc(p.contato||'')}" placeholder="(11) 99999-9999"></label><label>Aceita trocas?<select class="control" id="spTrade"><option value="no"${p.aceitaTroca?'':' selected'}>Não</option><option value="yes"${p.aceitaTroca?' selected':''}>Sim</option></select></label><label>Foto do perfil<input class="control shop-file" type="file" accept="image/*" data-shop-photo></label><label class="wide">Texto do anúncio<textarea class="control" id="spBio" maxlength="600" rows="3" style="height:auto;padding:10px" placeholder="Conte algo sobre suas cartas ou como prefere combinar.">${esc(p.apresentacao||'')}</textarea></label></div><div class="shop-form-actions"><button class="primary-button" data-shop="save-profile">Salvar perfil</button></div></section>
+  <section class="shop-panel shop-editor"><div class="shop-section-heading"><div><h3>Adicionar cartas</h3><p>Pesquise e selecione várias. Todas recebem o mesmo preço e quantidade.</p></div></div><div class="shop-form-grid"><label class="wide">Pesquisar por código ou personagem<input class="control" data-shop-code-search autocomplete="off" placeholder="Ex.: YH-F01-001 ou Twilight"></label><div id="shopCodeSuggestions" class="shop-code-suggestions wide"></div><div id="shopSelectedCodes" class="shop-selected wide">${shopSelectedMarkup()}</div><label>Preço por carta (R$)<input class="control" type="text" id="spPrice" inputmode="decimal" autocomplete="off" placeholder="Ex.: 12,50"></label><label>Quantidade por carta<input class="control" type="number" id="spQty" min="1" max="999" step="1" value="1"></label></div><div class="shop-form-actions"><button class="primary-button" data-shop="add-offer">Adicionar selecionadas à venda</button>${p.aceitaTroca?'<button class="soft-button" data-shop="add-wanted">Adicionar selecionadas ao que procuro</button>':''}</div><p class="shop-note">A quantidade é aplicada a cada carta selecionada. Use vírgula ou ponto nos centavos.</p></section>
   <section class="shop-panel shop-editor"><div class="shop-section-heading"><div><h3>Cartas à venda <span class="shop-count">${SHOP.offers.length}</span></h3><p>Salve cada carta depois de alterar preço ou quantidade.</p></div></div>${SHOP.offers.length?SHOP.offers.map(o=>{const c=shopCard(o.codigo);return `<div class="shop-product-row"><div class="shop-product-title"><b>${esc(c?.n||o.codigo)}</b><p>${esc(o.codigo)}${c?` · ${esc(c.r)}`:''}</p></div><label>Preço (R$)<input class="control" type="text" inputmode="decimal" value="${(o.preco/100).toFixed(2)}" data-offer-price="${esc(o.codigo)}"></label><label>Qtd.<input class="control" type="number" min="1" max="999" value="${o.quantidade}" data-offer-qty="${esc(o.codigo)}"></label><div class="shop-product-actions"><button class="soft-button" data-shop="save-offer" data-code="${esc(o.codigo)}">Salvar</button><button class="soft-button danger" data-shop="remove-offer" data-code="${esc(o.codigo)}">Remover</button></div><label class="shop-feature-check"><input type="checkbox" data-shop-feature="${esc(o.codigo)}" ${(p.destaques||[]).includes(o.codigo)?'checked':''}> Destacar no perfil</label></div>`}).join(''):'<p class="muted">Você ainda não adicionou cartas à venda.</p>'}<p class="shop-note">Os destaques são salvos junto com o perfil.</p></section>
   ${p.aceitaTroca?`<section class="shop-panel shop-editor"><div class="shop-section-heading"><div><h3>Cartas que procuro em trocas <span class="shop-count">${SHOP.wantedCards.length}</span></h3><p>Essa lista ajuda os compradores a montar uma proposta.</p></div></div>${SHOP.wantedCards.length?SHOP.wantedCards.map(c=>`<div class="shop-product-row shop-wanted-row"><div class="shop-product-title"><b>${esc(shopCard(c.codigo)?.n||c.codigo)}</b><p>${esc(c.codigo)}</p></div><button class="soft-button danger" data-shop="remove-wanted" data-code="${esc(c.codigo)}">Remover</button></div>`).join(''):'<p class="muted">Nenhuma carta selecionada ainda.</p>'}</section>`:''}`;
 }
