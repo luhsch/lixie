@@ -29,15 +29,18 @@ const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{cons
 /* telas de cartas: Preços, Checklist e Lista de Desejos */
 const views=['precos','checklist','desejos','boxcards'];
 function setup(v){
-  const f=S.f[v]={q:'',box:'',r:'',sort:'',st:'',n:60}, el=$(`[data-view=${v}]`);
+  const f=S.f[v]={q:'',box:'',r:'',sort:'',st:'',n:60,by:'rar',dir:'asc'}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
-  const sorts=[['char','Personagem'],...(v=='checklist'?[['qty','Quantidade']]:[['hi','Maior preço'],['lo','Menor preço'],['love','Mais corações']])];
-  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${sel('sort',v=='boxcards'?'Por raridade':'Ordem da box',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
-  <div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button></div>`;
+  const sorts=[['char','Personagem'],...(v=='checklist'?[['qty','Quantidade']]:[['love','Mais corações']])];
+  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${sel('sort','Outras ordens',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
+  <div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button></div>`;
   el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
     if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
     draw(v)};
   el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
+  el.querySelector('.order').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;
+    if(b.dataset.t=='by')f.by=f.by=='rar'?'price':'rar';else f.dir=f.dir=='asc'?'desc':'asc';
+    f.sort='';el.querySelector('[data-k=sort]').value='';f.n=60;draw(v)};
 }
 function draw(v){
   const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
@@ -47,8 +50,12 @@ function draw(v){
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
     return (v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
     &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
-  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),hi:(a,b)=>(price(b)??-1)-(price(a)??-1),lo:(a,b)=>(price(a)??1e12)-(price(b)??1e12),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort]||(v=='boxcards'?(a,b)=>rarRank(a.r)-rarRank(b.r):null);
-  if(by)L.sort(by);
+  if(v=='checklist')f.by='rar';
+  const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
+  ord.innerHTML=`${v=='checklist'?'':`<button class="subtab ${f.sort?'':'active'}" data-t="by">Ordem: ${f.by=='price'?'Preço':'Raridade'}</button>`}<button class="subtab ${f.sort?'':'active'}" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
+  const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r)-rarRank(b.r):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r)-rarRank(b.r)};
+  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort]||(f.by=='price'?byPrice:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm);
+  L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
     return `<article class="card-item" data-code="${code}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
@@ -182,7 +189,7 @@ function boxInfo(b){
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 function openBox(b){
-  const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.sort='';f.n=60;
+  const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.sort='';f.by='rar';f.dir='asc';f.n=60;
   el.querySelector('[data-k=q]').value='';el.querySelector('[data-k=sort]').value='';
   el.querySelector('[data-k=r]').innerHTML=rarOpts(rarsOf(b),'');
   const bs=el.querySelector('[data-k=box]');bs.value=b;bs.hidden=true;
