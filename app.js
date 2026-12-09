@@ -3,6 +3,17 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');setT
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'');
 const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const id=c=>encodeURIComponent(c);
+const RAW=window.RAW||'';
+const FIREBASE=window.FIREBASE||{apiKey:''};
+
+// The catalog uses short tokens for recurring characters. Keep these local
+// fallbacks here so the whole app can still initialize when no token script is loaded.
+const PONY_TOKENS=window.PONY_TOKENS||{
+  1:'Twilight Sparkle',2:'Twilight Sparkle - Seapony',3:'Pinkie Pie',4:'Rainbow Dash',5:'Rarity',6:'Fluttershy',7:'Applejack',
+  11:'Princess Celestia',12:'Princess Luna',13:'Princess Cadance',14:'Shining Armor',15:'Spike',
+  16:'Apple Bloom',17:'Sweetie Belle',18:'Scootaloo',21:'DJ Pon-3 (Vinyl Scratch)',22:'Maud Pie',23:'Big McIntosh',24:'Zecora'
+};
+const CHARACTER_PRIORITY_LIST=window.CHARACTER_PRIORITY_LIST||[];
 
 /* catálogo sem duplicadas: uma carta por código, com todas as boxes */
 const cards=new Map(), boxes=[], meta={};let box;
