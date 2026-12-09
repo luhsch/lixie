@@ -18,6 +18,7 @@ const all=[...cards.values()];
 const MESES={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
 const dateKey=s=>{s=String(s||'');const y=+(/(\d{4})/.exec(s)||[])[1]||9999,m=MESES[((/[A-Za-z]+/.exec(s)||[''])[0]).toLowerCase()]||(/\d{4}\s*-\s*\d{4}/.test(s)?1:12),d=+(/\b(\d{1,2}),/.exec(s)||[])[1]||0;return y*400+m*32+d};
 all.forEach(c=>{c.o=c.n;c.d=Math.min(...c.boxes.map(b=>dateKey(meta[b]?.date)));c.bi=Math.min(...c.boxes.map(b=>boxes.indexOf(b)))});
+const dateOrig=Object.fromEntries(boxes.map(b=>[b,meta[b].date]));
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR CR XR AR OR BP SC SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
@@ -26,6 +27,8 @@ const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{},txt:{},boxes:{},names:{}};
 let F,A,db,auth;
+const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
+const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
 
 const price=c=>S.prices[id(c.code)]?.p??null; /* sem preço até o admin definir */
 const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{const m=e.regex.exec(c.n);if(m&&m.index<pos){pos=m.index;best=i}});return best};
@@ -94,20 +97,21 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-bulk]'))upload
   if(e.target.matches('[data-import]')){const f=e.target.files[0];e.target.value='';importar(f)}});
 
 /* preço de todas as cartas de uma raridade (modo edição, só admin) */
-function bulkPrice(){
+function bulkPrice(v){
   if(!S.admin||!db)return;
+  const bx=S.f[v]?.box||'', inBox=c=>!bx||c.boxes.includes(bx);
   let d=$('#bulkPrice');if(!d){d=document.createElement('dialog');d.id='bulkPrice';document.body.append(d)}
-  d.innerHTML=`<div class="account-card"><h3>Preço por raridade</h3><select class="control" id="bpR"><option value="">Escolha a raridade</option>${rarsOf('').map(r=>`<option value="${esc(r)}">${esc(r)} (${all.filter(c=>c.r==r).length})</option>`).join('')}</select>
+  d.innerHTML=`<div class="account-card"><h3>Preço por raridade</h3><select class="control" id="bpR"><option value="">Escolha a raridade</option>${rarsOf(bx).map(r=>`<option value="${esc(r)}">${esc(r)} (${all.filter(c=>c.r==r&&inBox(c)).length})</option>`).join('')}</select>
     <input class="control" id="bpP" inputmode="decimal" placeholder="Preço em R$ (vazio remove o preço)" style="margin-top:8px">
-    <p class="muted">Vale para todas as cartas dessa raridade, em todas as boxes.</p>
+    <p class="muted">${bx?`Vale só para as cartas dessa raridade na box <b>${esc(bx)}</b>. Se a carta também estiver em outra box, o preço dela muda lá também (o preço é por carta).`:'Vale para todas as cartas dessa raridade, em todas as boxes.'}</p>
     <button class="primary-button" id="bpOk">Aplicar</button> <button class="soft-button" id="bpNo">Cancelar</button></div>`;
   $('#bpNo').onclick=()=>d.close();
   $('#bpOk').onclick=async()=>{
     const r=$('#bpR').value,x=$('#bpP').value.trim(),v=x?parseFloat(x.replace(',','.')):null;
     if(!r)return toast('Escolha a raridade');
     if(x&&!(v>=0))return toast('Preço inválido');
-    const L=all.filter(c=>c.r==r);
-    if(!confirm(`${v==null?'Remover o preço de':`Definir ${money(v)} para`} ${L.length} cartas ${r}?`))return;
+    const L=all.filter(c=>c.r==r&&inBox(c)),vp=v;
+    if(!confirm(`${vp==null?'Remover o preço de':`Definir ${money(vp)} para`} ${L.length} cartas ${r}${bx?` da box ${bx}`:''}?`))return;
     $('#bpOk').disabled=true;
     try{
       for(let i=0;i<L.length;i+=400){const w=F.writeBatch(db);
@@ -148,10 +152,12 @@ document.addEventListener('click',async e=>{
   if(act=='edit'){setEdit(!S.edit);return}
   if(act=='boxlogo'){if(!S.admin)return;const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],b.dataset.key);i.click();return}
   if(act=='del'){return apagarPergunta(b)}
-  if(act=='bulkprice'){return bulkPrice()}
+  if(act=='bulkprice'){return bulkPrice(b.closest('[data-view]')?.dataset.view)}
   if(act=='export'){return exportar()}
   if(['txtedit','blocoadd','blocoedit','blocodel','blocomove'].includes(act))return textAct(b,act);
   if(act=='boxedit')return editBox(S.f.boxcards.box);
+  if(['boxfield','boxnota','boxdate','pullset','pulldel','pulladd','lblboxes'].includes(act))return boxAct(b,act);
+  if(['grupoedit','rodapeedit','tabsedit'].includes(act))return miscAct(b,act);
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
     if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
@@ -185,19 +191,23 @@ const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersect
 function drawBoxes(){
   const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit;
   const tools=S.admin?`<div class="chips tools"><button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar logos'}</button><label class="subtab">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
-  el.innerHTML=tools+[...new Set(boxes.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(GRUPOS[g]||g)}</h3><div class="box-grid">`
+  el.innerHTML=tools+[...new Set(boxes.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(S.txt['grupo_'+slug(g)]??(GRUPOS[g]||g))}${pen('grupoedit',`data-g="${esc(g)}"`)}</h3><div class="box-grid">`
     +boxes.filter(b=>meta[b].group==g).map(b=>`<div class="box-tile" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div class="box-name">${esc(b)}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
   el.querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
+const LBL={pac:'pacotes por box',car:'cartas por pacote',dif:'cartas diferentes',pull:'Pull rate',rar:'Raridade',col:'Pull rate',cnt:'Cartas na box'};
+const lbl=k=>esc(S.txt['lbl_'+k]??LBL[k]);
 function boxInfo(b){
-  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, cnt={};
+  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, cnt={}, ed=S.admin&&S.edit;
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
   const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
   const val=v=>v==null||v===''?'—':esc(v);
-  $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div><h3>${esc(b)}</h3><p class="muted">${esc(M.date)} · ${esc(GRUPOS[M.group]||M.group)}</p>
-    <div class="box-stats"><div><b>${val(I.pacotes)}</b><span>pacotes por box</span></div><div><b>${val(I.cartas)}</b><span>cartas por pacote</span></div><div><b>${boxCount[b]||0}</b><span>cartas diferentes</span></div></div>${I.nota?`<p class="muted">${esc(I.nota)}</p>`:''}${S.admin&&S.edit?'<button class="soft-button" data-act="boxedit" style="width:auto;padding:8px 12px;margin:8px 0">✏️ Editar informações da box</button>':''}</div></div>
-    <h3>Pull rate</h3>${Object.keys(got).length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
-    <div class="table-wrap"><table class="pull-table"><thead><tr><th>Raridade</th><th>Pull rate</th><th>Cartas na box</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div><h3>${esc(b)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
+    <div class="box-stats"><div><b>${val(I.pacotes)}${pen('boxfield','data-f="pacotes"')}</b><span>${lbl('pac')}</span></div><div><b>${val(I.cartas)}${pen('boxfield','data-f="cartas"')}</b><span>${lbl('car')}</span></div><div><b>${boxCount[b]||0}</b><span>${lbl('dif')}</span></div></div>
+    ${I.nota||ed?`<p class="muted">${I.nota?esc(I.nota):'(sem observações)'}${pen('boxnota')}</p>`:''}${ed?'<button class="soft-button" data-act="boxedit" style="width:auto;padding:8px 12px;margin:8px 0">✏️ Editar tudo desta box de uma vez</button>':''}</div></div>
+    <h3>${lbl('pull')}${pen('lblboxes')}</h3>${Object.keys(got).length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
+    <div class="table-wrap"><table class="pull-table"><thead><tr><th>${lbl('rar')}</th><th>${lbl('col')}</th><th>${lbl('cnt')}</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}${ed?pen('pullset',`data-r="${esc(r)}"`)+(got[r]!=null?pen('pulldel',`data-r="${esc(r)}"`).replace('✏️','🗑'):''):''}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>
+    ${ed?'<button class="soft-button" data-act="pulladd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar raridade ao pull rate</button>':''}`;
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 function openBox(b){
@@ -291,9 +301,17 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 const fab=document.createElement('button');fab.className='primary-button';
 fab.style.cssText='position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 6px 20px #0003;display:none';document.body.append(fab);fab.onclick=()=>setEdit(!S.edit);
 const saveTxt=o=>F.setDoc(F.doc(db,'meta','textos'),o,{merge:true});
-const statics=()=>[...document.querySelectorAll('.page')].flatMap(p=>[...p.querySelectorAll('.page-heading h2,.page-heading p,.empty-state h3,.empty-state p')].map((el,i)=>({el,key:`${p.id}_${el.tagName.toLowerCase()}${i}`})));
+const statics=()=>[...document.querySelectorAll('.page')].flatMap(p=>[...p.querySelectorAll('.page-heading h2,.page-heading p,.empty-state h3,.empty-state p,#boxDetail > h3')].map((el,i)=>({el,key:`${p.id}_${el.tagName.toLowerCase()}${i}`})));
 function drawTexts(){
   const ed=S.admin&&S.edit;
+  document.querySelectorAll('nav .tab[data-page]:not(#accountTab)').forEach(t=>{if(t.dataset.def==null)t.dataset.def=t.textContent;t.textContent=S.txt['tab_'+t.dataset.page]||t.dataset.def});
+  const ft=document.querySelector('footer');
+  if(ft){const tn=[...ft.childNodes].find(n=>n.nodeType==3);
+    if(tn){if(ft.dataset.def==null)ft.dataset.def=tn.textContent.trim();tn.textContent=(S.txt.rodape??ft.dataset.def)+' '}
+    ft.querySelector('.foot-pen')?.remove();
+    if(ed)ft.insertAdjacentHTML('beforeend',` <button class="soft-button foot-pen" data-act="rodapeedit" ${PEN}>✏️</button>`)}
+  let tb=$('#tabsEdit');if(!tb){tb=document.createElement('button');tb.id='tabsEdit';tb.className='subtab';tb.dataset.act='tabsedit';tb.textContent='✏️ Editar nomes das abas';tb.style.cssText='margin:10px 0 0';document.querySelector('nav').after(tb)}
+  tb.style.display=ed?'':'none';
   statics().forEach(({el,key})=>{
     if(el.dataset.def==null)el.dataset.def=el.textContent;
     el.dataset.key=key;
@@ -344,6 +362,48 @@ async function textAct(b,act){
     await saveTxt({[page+'_blocos']:L});S.txt[page+'_blocos']=L;drawBlocks();
   }catch(err){console.error(err);toast('Não foi possível salvar.')}
 }
+const numOrText=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
+function applyDates(){boxes.forEach(b=>meta[b].date=S.boxes[boxKey(b)]?.data??dateOrig[b]);all.forEach(c=>c.d=Math.min(...c.boxes.map(x=>dateKey(meta[x].date))))}
+function fieldsDlg(head,fields){return new Promise(res=>{
+  let d=$('#fldDlg');if(!d){d=document.createElement('dialog');d.id='fldDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
+  d.innerHTML=`<div class="account-card" style="width:min(460px,92vw)"><h3>${esc(head)}</h3>${fields.map((f,i)=>`<p class="muted">${esc(f.label)}</p><input class="control" data-i="${i}" value="${esc(f.cur)}" placeholder="${esc(f.def)}">`).join('')}<p class="muted">Deixe vazio para voltar ao padrão.</p><p><button class="primary-button" id="fdOk">Salvar</button> <button class="soft-button" id="fdNo" style="width:auto">Cancelar</button></p></div>`;
+  let done=false;const fin=v=>{if(done)return;done=true;d.close();res(v)};
+  $('#fdOk').onclick=()=>fin(fields.map((f,i)=>d.querySelector(`[data-i="${i}"]`).value.trim()));
+  $('#fdNo').onclick=()=>fin(null);d.oncancel=()=>fin(null);d.showModal();
+})}
+async function saveFields(prefix,fields,vals){
+  const o={};fields.forEach((f,i)=>{const k=prefix+f.key;o[k]=vals[i]&&vals[i]!=f.def?vals[i]:F.deleteField()});
+  await saveTxt(o);fields.forEach((f,i)=>{const k=prefix+f.key;vals[i]&&vals[i]!=f.def?S.txt[k]=vals[i]:delete S.txt[k]});
+}
+async function patchBox(b,fn){
+  const k=boxKey(b),I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},val={...I,pull:{...(I.pull||{})}};
+  fn(val);if(!Object.keys(val.pull).length)delete val.pull;
+  for(const x of Object.keys(val))if(val[x]===undefined||val[x]==='')delete val[x];
+  await saveBox(k,val);S.boxes[k]=val;applyDates();drawBoxes();boxInfo(b);
+}
+async function boxAct(btn,act){
+  const b=S.f.boxcards.box;if(!S.admin||!db||!b)return;
+  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{};
+  try{
+    if(act=='boxfield'){const f=btn.dataset.f,t=prompt(f=='pacotes'?'Pacotes por box':'Cartas por pacote',I[f]??'');if(t===null)return;const v=numOrText(t);await patchBox(b,o=>{o[f]=v})}
+    else if(act=='boxnota'){const r=await textDlg({head:'Observações da box',body:I.nota||'',hint:'Deixe vazio para apagar o texto.'});if(!r)return;await patchBox(b,o=>{o.nota=r.body})}
+    else if(act=='boxdate'){const t=prompt('Data da box (ex.: April 2026, 2026, April 12, 2024)',meta[b].date);if(t===null)return;const x=t.trim();await patchBox(b,o=>{o.data=x&&x!=dateOrig[b]?x:undefined});redraw()}
+    else if(act=='pullset'){const r=btn.dataset.r,t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote). Vazio remove.`,I.pull?.[r]??'');if(t===null)return;const x=t.trim();await patchBox(b,o=>{x?o.pull[r]=x:delete o.pull[r]})}
+    else if(act=='pulldel'){const r=btn.dataset.r;if(!confirm(`Remover o pull rate de ${r}?`))return;await patchBox(b,o=>{delete o.pull[r]})}
+    else if(act=='pulladd'){const r=(prompt('Raridade (ex.: SSR)')||'').trim().replace(/\s+/g,'');if(!r)return;const t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote)`,I.pull?.[r]??'');if(t===null||!t.trim())return;await patchBox(b,o=>{o.pull[r]=t.trim()})}
+    else if(act=='lblboxes'){const F2=Object.entries(LBL).map(([key,def])=>({key,def,label:def,cur:S.txt['lbl_'+key]??def})),v=await fieldsDlg('Rótulos da aba Boxes',F2);if(!v)return;await saveFields('lbl_',F2,v);boxInfo(b)}
+  }catch(err){console.error(err);toast('Não foi possível salvar.')}
+}
+async function miscAct(btn,act){
+  if(!S.admin||!db)return;
+  try{
+    if(act=='grupoedit'){const g=btn.dataset.g,key='grupo_'+slug(g),def=GRUPOS[g]||g,t=prompt('Nome do grupo — vazio volta ao padrão',S.txt[key]??def);if(t===null)return;const x=t.trim();
+      if(!x||x==def){await saveTxt({[key]:F.deleteField()});delete S.txt[key]}else{await saveTxt({[key]:x});S.txt[key]=x}drawBoxes()}
+    else if(act=='rodapeedit'){const ft=document.querySelector('footer'),r=await textDlg({head:'Texto do rodapé',body:S.txt.rodape??ft.dataset.def,extra:'Restaurar padrão',hint:'O link do CardAtlas continua depois do texto.'});if(!r)return;
+      if(r.extra){await saveTxt({rodape:F.deleteField()});delete S.txt.rodape}else{await saveTxt({rodape:r.body});S.txt.rodape=r.body}drawTexts()}
+    else if(act=='tabsedit'){const F2=[...document.querySelectorAll('nav .tab[data-page]:not(#accountTab)')].map(t=>({key:t.dataset.page,def:t.dataset.def,label:t.dataset.def,cur:S.txt['tab_'+t.dataset.page]??t.dataset.def})),v=await fieldsDlg('Nomes das abas',F2);if(!v)return;await saveFields('tab_',F2,v);drawTexts()}
+  }catch(err){console.error(err);toast('Não foi possível salvar.')}
+}
 async function saveBox(k,val){
   const ref=F.doc(db,'meta','boxes');
   try{await F.updateDoc(ref,{[k]:val})}catch(e){if(e.code=='not-found')await F.setDoc(ref,{[k]:val});else throw e}
@@ -355,6 +415,7 @@ async function editBox(b){
   let d=$('#boxDlg');if(!d){d=document.createElement('dialog');d.id='boxDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
   const ta=(id,rows,v)=>`<textarea class="control" id="${id}" rows="${rows}" style="height:auto;padding:10px">${esc(v)}</textarea>`;
   d.innerHTML=`<div class="account-card" style="width:min(520px,92vw)"><h3>${esc(b)}</h3>
+    <p class="muted">Data da box</p><input class="control" id="beDate" value="${esc(meta[b].date)}">
     <p class="muted">Pacotes por box</p><input class="control" id="bePac" value="${esc(I.pacotes??'')}">
     <p class="muted">Cartas por pacote</p><input class="control" id="beCar" value="${esc(I.cartas??'')}">
     <p class="muted">Pull rate — uma raridade por linha. Ex.: <b>SSR: 1:2.25</b> ou <b>R: 3 por pacote</b></p>${ta('bePull',9,rs.map(r=>`${r}: ${pull[r]}`).join('\n'))}
@@ -363,18 +424,19 @@ async function editBox(b){
   $('#beNo').onclick=()=>d.close();
   if(has)$('#beReset').onclick=async()=>{
     if(!confirm('Voltar às informações originais desta box?'))return;
-    try{await F.updateDoc(F.doc(db,'meta','boxes'),{[k]:F.deleteField()});delete S.boxes[k];d.close();boxInfo(b);toast('Restaurado.')}
+    try{await F.updateDoc(F.doc(db,'meta','boxes'),{[k]:F.deleteField()});delete S.boxes[k];applyDates();drawBoxes();redraw();d.close();boxInfo(b);toast('Restaurado.')}
     catch(err){console.error(err);toast('Não foi possível restaurar.')}};
   $('#beOk').onclick=async()=>{
     const num=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
     const val={},pc=num($('#bePac').value),cc=num($('#beCar').value),nt=$('#beNota').value.trim(),pl={},bad=[];
+    {const dt=$('#beDate').value.trim();if(dt&&dt!=dateOrig[b])val.data=dt}
     if(pc!==undefined)val.pacotes=pc;if(cc!==undefined)val.cartas=cc;
     for(const l of $('#bePull').value.split('\n')){if(!l.trim())continue;
       const m=/^\s*([^:=\s]+)\s*[:=]?\s*(.+?)\s*$/.exec(l);m?pl[m[1]]=m[2]:bad.push(l)}
     if(bad.length)return toast(`Linha inválida no pull rate: ${bad[0].slice(0,30)}`);
     if(Object.keys(pl).length)val.pull=pl;if(nt)val.nota=nt;
     $('#beOk').disabled=true;
-    try{await saveBox(k,val);S.boxes[k]=val;d.close();boxInfo(b);toast('Box atualizada.')}
+    try{await saveBox(k,val);S.boxes[k]=val;applyDates();drawBoxes();redraw();d.close();boxInfo(b);toast('Box atualizada.')}
     catch(err){console.error(err);$('#beOk').disabled=false;toast('Não foi possível salvar.')}
   };
   d.showModal();
@@ -394,7 +456,7 @@ if(FIREBASE.apiKey){
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=s.data()||{};all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};drawTexts();drawBlocks()});
-  F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
+  F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
