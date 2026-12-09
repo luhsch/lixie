@@ -6,6 +6,7 @@ service cloud.firestore {
   function admin() { return logado() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
   function banido() { return logado() && exists(/databases/$(db)/documents/banidos/$(request.auth.uid)); }
   function meuNome() { return request.auth.token.email.split('@')[0]; }
+  function vendedor(u) { return exists(/databases/$(db)/documents/usuarios/$(u)) && get(/databases/$(db)/documents/usuarios/$(u)).data.loja == true; }
 
   match /admins/{u} { allow get: if eu(u); }
   match /usuarios/{u} {
@@ -17,6 +18,46 @@ service cloud.firestore {
     allow read: if eu(u);
     allow create: if eu(u) && !banido() && total(c) == antes(c) + 1;
     allow delete: if eu(u) && !banido() && total(c) == antes(c) - 1;
+   }
+  }
+  match /solicitacoes_loja/{u} {
+   allow read: if eu(u) || admin();
+   allow create, update: if admin() || (eu(u) && !banido()
+    && request.resource.data.keys().hasOnly(['uid','nome','contato','aceitaTroca','apresentacao','status','t'])
+    && request.resource.data.uid == u && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
+    && request.resource.data.contato is string && request.resource.data.contato.size() >= 5 && request.resource.data.contato.size() <= 180
+    && request.resource.data.aceitaTroca is bool && request.resource.data.apresentacao is string
+    && request.resource.data.apresentacao.size() <= 600 && request.resource.data.status == 'pendente'
+    && request.resource.data.t == request.time);
+   allow delete: if admin();
+  }
+  match /lojas/{u} {
+   allow read: if eu(u) || admin() || resource.data.ativo == true;
+   allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
+    && request.resource.data.keys().hasOnly(['nome','contato','aceitaTroca','apresentacao','foto','destaques','ativo','atualizado'])
+    && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
+    && request.resource.data.contato is string && request.resource.data.contato.size() <= 180
+    && request.resource.data.aceitaTroca is bool && request.resource.data.apresentacao is string
+    && request.resource.data.apresentacao.size() <= 600 && request.resource.data.foto is string
+    && request.resource.data.foto.size() <= 400000 && request.resource.data.destaques is list
+    && request.resource.data.destaques.size() <= 3 && request.resource.data.ativo == true
+    && request.resource.data.atualizado == request.time);
+   allow delete: if admin();
+   match /ofertas/{c} {
+    allow read: if eu(u) || admin() || get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true;
+    allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
+     && request.resource.data.keys().hasOnly(['codigo','preco','quantidade'])
+     && request.resource.data.codigo == c && request.resource.data.preco is int
+     && request.resource.data.preco >= 0 && request.resource.data.preco <= 100000000
+     && request.resource.data.quantidade is int && request.resource.data.quantidade > 0
+     && request.resource.data.quantidade <= 999);
+    allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
+   }
+   match /quer/{c} {
+    allow read: if eu(u) || admin() || get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true;
+    allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
+     && request.resource.data.keys().hasOnly(['codigo']) && request.resource.data.codigo == c);
+    allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
    }
   }
   function antes(c) { return exists(/databases/$(db)/documents/coracoes/$(c)) ? get(/databases/$(db)/documents/coracoes/$(c)).data.n : 0; }

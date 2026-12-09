@@ -99,6 +99,41 @@
     .seller-card h3 { margin: 0 0 5px; font-size: 15px; }
     .seller-meta { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
     .seller-tag { display: inline-block; margin-top: 12px; padding: 5px 8px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-dark); font-size: 11px; font-weight: 650; }
+    .shop-banner,.shop-panel { margin:0 0 16px; padding:17px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+    .shop-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; background:linear-gradient(120deg,var(--accent-soft),var(--surface)); }
+    .shop-banner p { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+    .shop-banner b { display:block; margin-bottom:4px; color:var(--ink); font-size:15px; }
+    .shop-seller { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; align-items:center; margin:12px 0; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+    .shop-seller-main { display:grid; grid-template-columns:72px minmax(140px,1fr) minmax(180px,auto); gap:13px; align-items:center; min-width:0; }
+    .shop-avatar { width:72px; height:72px; display:grid; place-items:center; overflow:hidden; border-radius:16px; background:var(--accent-soft); color:var(--accent-dark); font-size:24px; font-weight:800; }
+    .shop-avatar img { width:100%; height:100%; object-fit:cover; }
+    .shop-seller h3 { margin:0 0 4px; font-size:16px; }
+    .shop-seller p { margin:3px 0; color:var(--muted); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+    .shop-featured { display:flex; gap:7px; align-items:center; }
+    .shop-feature { width:62px; min-width:0; text-align:center; }
+    .shop-feature img { width:52px; height:52px; object-fit:contain; border-radius:10px; background:var(--accent-soft); }
+    .shop-feature-placeholder { display:grid; place-items:center; width:52px; height:52px; overflow:hidden; padding:4px; border-radius:10px; background:var(--accent-soft); color:var(--accent-dark); font-size:9px; overflow-wrap:anywhere; }
+    .shop-feature span { display:block; overflow:hidden; color:var(--muted); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+    .shop-seller-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+    .shop-subnav { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+    .shop-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .shop-form-grid .wide { grid-column:1/-1; }
+    .shop-product-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
+    .shop-product-row:last-child { border-bottom:0; }
+    .shop-product-row p { margin:3px 0; color:var(--muted); font-size:12px; }
+    .shop-result-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; margin-top:12px; }
+    .shop-result { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+    .shop-result .card-image { aspect-ratio:1.35; border-radius:9px; }
+    .shop-result strong { display:block; font-size:12px; overflow-wrap:anywhere; }
+    .shop-result small { display:block; margin-top:3px; color:var(--muted); font-size:10px; }
+    .shop-result input[type=number] { width:68px; }
+    .shop-note { margin:9px 0; color:var(--muted); font-size:12px; line-height:1.55; }
+    .shop-summary { display:grid; gap:8px; margin:14px 0; }
+    .shop-summary-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:13px; }
+    .shop-admin-request { padding:12px 0; border-top:1px solid var(--line); }
+    .shop-admin-request p { margin:4px 0; color:var(--muted); font-size:12px; }
+    .shop-code-suggestions { display:flex; flex-wrap:wrap; gap:6px; }
+    .shop-code-suggestions .soft-button { min-height:32px; padding:5px 8px; font-size:11px; }
     .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 12px; }
     .card-item { position:relative; overflow: hidden; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
     .card-image { width: 100%; aspect-ratio: 1.45; object-fit: contain; background: #f1f0ed; }
@@ -250,6 +285,8 @@
       .toast { right: 14px; bottom: 76px; left: 14px; text-align: center; }
       dialog { max-width: 100vw; }
     }
+    @media(max-width:700px) { .shop-seller { grid-template-columns:1fr; } .shop-seller-main { grid-template-columns:58px minmax(0,1fr); } .shop-avatar { width:58px; height:58px; } .shop-featured { grid-column:1/-1; } .shop-seller-actions { justify-content:stretch; } .shop-seller-actions button { flex:1 1 auto; } }
+    @media(max-width:420px) { .shop-form-grid { grid-template-columns:1fr; } .shop-form-grid .wide { grid-column:auto; } .shop-feature { width:54px; } .shop-feature img { width:46px; height:46px; } }
     /* Trixie palette, soft motion, and a saved dark theme. */
     .header-actions { display:flex; align-items:center; gap:9px; }
     .theme-toggle { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); cursor:pointer; font-size:12px; font-weight:700; transition:transform .18s,background .2s,border-color .2s; }
@@ -599,7 +636,6 @@
           <div class="brand-copy"><p class="eyebrow">My Little Pony · Kayou</p><h1>Lixie</h1></div>
         </div>
         <div class="header-actions">
-        <button class="soft-button" id="installApp" type="button" hidden>⬇️ Instalar app</button>
         <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Ativar modo escuro"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Modo escuro</span></button>
         <button class="primary-button admin-edit-toggle" id="adminEdit" data-act="edit" type="button" hidden>✏️ Editar</button>
         <div class="community">
@@ -635,7 +671,7 @@
 
       <section class="page" id="checklist"><div class="page-heading"><h2>Checklist</h2></div><div data-view="checklist"></div></section>
 
-      <section class="page" id="loja"><div class="page-heading"><h2>Loja</h2></div><div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Em breve</h3><p>A loja ainda está sendo preparada.</p></div></div></section>
+      <section class="page" id="loja"><div class="page-heading"><div><h2>Loja</h2><p>Cartas à venda e trocas entre colecionadores.</p></div></div><div id="storeContent"></div></section>
 
       <section class="page" id="autenticidade">
         <div class="page-heading"><h2>Autenticidade</h2></div>
@@ -745,19 +781,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script>
-    (()=>{
-      const button=document.getElementById('installApp'),ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let promptEvent=null;
-      window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;button.hidden=false});
-      window.addEventListener('appinstalled',()=>{button.hidden=true;promptEvent=null});
-      if(ios&&!window.navigator.standalone)button.hidden=false;
-      button.addEventListener('click',async()=>{
-        if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;promptEvent=null;if(choice.outcome==='accepted')button.hidden=true;return}
-        alert(ios?'No Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.':'Abra o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”.');
-      });
-      if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Não foi possível preparar o modo aplicativo.',error)));
-    })();
-  </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-offline-history-boxnames1"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-shop-marketplace1"></script>
+  <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
