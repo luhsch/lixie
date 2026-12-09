@@ -7,6 +7,7 @@
   <title>Lixie — My Little Pony Kayou</title>
   <script>
     try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
+    try{const p=localStorage.getItem('lixie-palette'),valid=['trixie','twilight','fluttershy','applejack','rarity','rainbow','pinkie'];document.documentElement.dataset.palette=valid.includes(p)?p:'trixie'}catch{document.documentElement.dataset.palette='trixie'}
     try{const x=JSON.parse(localStorage.getItem('lixie-text-cache-v1')||'null');if(x&&typeof x==='object'&&!Array.isArray(x)){window.__LIXIE_TEXT_CACHE__=x;document.documentElement.classList.add('text-cache-pending')}}catch{}
   </script>
   <style>
@@ -406,6 +407,97 @@
     :root[data-theme="dark"] body { background-image:radial-gradient(ellipse at 8% 3%,#1a3041 0,transparent 34%),radial-gradient(ellipse at 95% 3%,#302747 0,transparent 30%),radial-gradient(circle at 14% 19%,#c3a5f52b 1px,transparent 2px),radial-gradient(circle at 76% 12%,#f0d48340 1px,transparent 2px),radial-gradient(circle at 88% 54%,#c3a5f52b 1px,transparent 2px),radial-gradient(circle at 5% 72%,#f0d48338 1px,transparent 2px),radial-gradient(circle at 94% 84%,#c3a5f52b 1px,transparent 2px),var(--paper); }
     :root[data-theme="dark"] body::before { color:#c3a5f5; opacity:.16; }
     :root[data-theme="dark"] .side-trixie { opacity:.34; }
+    /* Mais constelações delicadas: duas camadas com estrelas espalhadas pela página. */
+    body::before { color:var(--star-color,#8866c8); text-shadow:6vw 7vh #d1a840,12vw 23vh #8866c8,19vw 54vh #d1a840,26vw 12vh #8866c8,32vw 81vh #d1a840,39vw 36vh #8866c8,45vw 62vh #d1a840,52vw 18vh #8866c8,58vw 90vh #d1a840,65vw 45vh #8866c8,71vw 9vh #d1a840,78vw 72vh #8866c8,84vw 31vh #d1a840,91vw 56vh #8866c8,97vw 14vh #d1a840,4vw 43vh #8866c8,23vw 91vh #8866c8,34vw 4vh #d1a840,49vw 77vh #8866c8,60vw 30vh #d1a840,74vw 88vh #d1a840,87vw 96vh #8866c8,2vw 3vh #d1a840; }
+    body::after { content:"✧"; position:fixed; z-index:0; inset:0; pointer-events:none; color:var(--star-color,#8866c8); opacity:.18; font-size:12px; text-shadow:9vw 34vh #d1a840,17vw 5vh #8866c8,28vw 68vh #d1a840,36vw 24vh #8866c8,43vw 94vh #d1a840,55vw 57vh #8866c8,68vw 83vh #d1a840,81vw 8vh #8866c8,93vw 42vh #d1a840,7vw 78vh #8866c8,31vw 45vh #d1a840,47vw 11vh #8866c8,62vw 65vh #d1a840,76vw 38vh #8866c8,99vw 77vh #d1a840; }
+    :root[data-theme="dark"] body::after { color:#c3a5f5; opacity:.2; }
+    :root[data-palette="trixie"] { --star-color:#8866c8; --wash-a:#e4f5ff; --wash-b:#efe9ff; }
+    :root[data-palette="twilight"] { --accent:#9a82e8; --accent-dark:#6853b5; --accent-soft:#f0ebff; --trixie-purple:#7b61cf; --trixie-deep:#55439b; --star-color:#7658c5; --wash-a:#eeeaff; --wash-b:#e5e0ff; }
+    :root[data-palette="fluttershy"] { --accent:#e5a7b4; --accent-dark:#6a9f73; --accent-soft:#eff8e9; --trixie-purple:#82aa79; --trixie-deep:#52795a; --star-color:#d78d9f; --wash-a:#f4f8e8; --wash-b:#fff0f1; }
+    :root[data-palette="applejack"] { --accent:#e49a44; --accent-dark:#a95435; --accent-soft:#fff1dc; --trixie-purple:#ce7637; --trixie-deep:#914426; --star-color:#d27a38; --wash-a:#fff1dc; --wash-b:#fce5cc; }
+    :root[data-palette="rarity"] { --accent:#a880dc; --accent-dark:#7044a6; --accent-soft:#f5eaff; --trixie-purple:#8054bd; --trixie-deep:#60388d; --star-color:#9a6bc9; --wash-a:#f5ebff; --wash-b:#e9efff; }
+    :root[data-palette="rainbow"] { --accent:#62c5dc; --accent-dark:#367fbc; --accent-soft:#e5f8ff; --trixie-purple:#4a91d0; --trixie-deep:#28699f; --star-color:#42a8d0; --wash-a:#e4faff; --wash-b:#e5f0ff; }
+    :root[data-palette="pinkie"] { --accent:#f18bb6; --accent-dark:#c84f91; --accent-soft:#fff0f7; --trixie-purple:#d963a4; --trixie-deep:#a83e79; --star-color:#df67a4; --wash-a:#fff0f7; --wash-b:#f7eaff; }
+    :root[data-theme="dark"][data-palette="twilight"] { --accent:#baa9ff; --accent-dark:#c4b6ff; --accent-soft:#302a49; --trixie-purple:#b5a0f0; --trixie-deep:#d4caff; --star-color:#d1c1ff; --wash-a:#25213b; --wash-b:#1b263e; }
+    :root[data-theme="dark"][data-palette="trixie"] { --star-color:#c3a5f5; --wash-a:#1a3041; --wash-b:#302747; }
+    :root[data-theme="dark"][data-palette="fluttershy"] { --accent:#e2a7b5; --accent-dark:#a5d2a4; --accent-soft:#25392e; --trixie-purple:#a5c596; --trixie-deep:#c6e1bb; --star-color:#f0bbc7; --wash-a:#22332c; --wash-b:#352833; }
+    :root[data-theme="dark"][data-palette="applejack"] { --accent:#e7aa61; --accent-dark:#f0bb75; --accent-soft:#3c2c24; --trixie-purple:#e29a50; --trixie-deep:#ffd097; --star-color:#f0c078; --wash-a:#382a23; --wash-b:#332822; }
+    :root[data-theme="dark"][data-palette="rarity"] { --accent:#c7a4fa; --accent-dark:#c4a5f0; --accent-soft:#332941; --trixie-purple:#bd9be9; --trixie-deep:#e0caff; --star-color:#d3b6fb; --wash-a:#31243d; --wash-b:#22283d; }
+    :root[data-theme="dark"][data-palette="rainbow"] { --accent:#71c9e3; --accent-dark:#89d9ee; --accent-soft:#203442; --trixie-purple:#6bb9e0; --trixie-deep:#b9eaff; --star-color:#8be0f0; --wash-a:#1e3540; --wash-b:#202c43; }
+    :root[data-theme="dark"][data-palette="pinkie"] { --accent:#ef92bd; --accent-dark:#f3a9cf; --accent-soft:#3e293a; --trixie-purple:#e889b9; --trixie-deep:#ffd0e8; --star-color:#f7add0; --wash-a:#372535; --wash-b:#2d263e; }
+    body { background-image:radial-gradient(ellipse at 5% 8%,var(--wash-a,#e4f5ff) 0,transparent 34%),radial-gradient(ellipse at 96% 2%,var(--wash-b,#efe9ff) 0,transparent 29%),radial-gradient(circle at 14% 19%,color-mix(in srgb,var(--star-color) 24%,transparent) 1px,transparent 2px),radial-gradient(circle at 76% 12%,color-mix(in srgb,var(--star-color) 35%,transparent) 1px,transparent 2px),radial-gradient(circle at 88% 54%,color-mix(in srgb,var(--star-color) 24%,transparent) 1px,transparent 2px),radial-gradient(circle at 5% 72%,color-mix(in srgb,var(--star-color) 30%,transparent) 1px,transparent 2px),radial-gradient(circle at 94% 84%,color-mix(in srgb,var(--star-color) 24%,transparent) 1px,transparent 2px),var(--paper); }
+    :root[data-theme="dark"] body { background-image:radial-gradient(ellipse at 8% 3%,var(--wash-a,#1a3041) 0,transparent 34%),radial-gradient(ellipse at 95% 3%,var(--wash-b,#302747) 0,transparent 30%),radial-gradient(circle at 14% 19%,color-mix(in srgb,var(--star-color) 24%,transparent) 1px,transparent 2px),radial-gradient(circle at 76% 12%,color-mix(in srgb,var(--star-color) 33%,transparent) 1px,transparent 2px),radial-gradient(circle at 88% 54%,color-mix(in srgb,var(--star-color) 24%,transparent) 1px,transparent 2px),radial-gradient(circle at 5% 72%,color-mix(in srgb,var(--star-color) 30%,transparent) 1px,transparent 2px),radial-gradient(circle at 94% 84%,color-mix(in srgb,var(--star-color) 24%,transparent) 1px,transparent 2px),var(--paper); }
+    .tab.active { color:var(--trixie-deep); border-bottom-color:var(--trixie-purple); }
+    :root[data-theme="dark"] nav { border-bottom-color:color-mix(in srgb,var(--line) 90%,var(--accent-dark)); }
+    :root[data-theme="dark"] .tab.active { color:var(--trixie-deep); border-bottom-color:color-mix(in srgb,var(--accent) 72%,var(--line)); background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--accent-dark) 12%,var(--surface))); box-shadow:none; text-shadow:none; }
+    :root[data-theme="dark"] .tab:hover { color:var(--accent); }
+    .mark { background:linear-gradient(145deg,var(--accent-dark),var(--trixie-purple)); }
+    .subtab.active { border-color:color-mix(in srgb,var(--accent-dark) 42%,var(--line)); background:linear-gradient(180deg,color-mix(in srgb,var(--accent-soft) 72%,white),var(--accent-soft)); color:var(--trixie-deep); }
+    :root[data-theme="dark"] .subtab.active { border-color:color-mix(in srgb,var(--accent) 42%,var(--line)); background:linear-gradient(180deg,color-mix(in srgb,var(--accent-soft) 80%,var(--surface)),var(--accent-soft)); color:var(--trixie-deep); }
+    .welcome-card { border-color:color-mix(in srgb,var(--accent) 35%,white); background:linear-gradient(112deg,color-mix(in srgb,var(--wash-a,#e4f5ff) 70%,white) 0%,var(--surface) 60%,color-mix(in srgb,var(--wash-b,#efe9ff) 70%,white) 100%); }
+    .welcome-copy h2 { color:var(--trixie-deep); }
+    .welcome-kicker { color:var(--trixie-purple); }
+    .welcome-copy p { color:var(--muted); }
+    .welcome-card::before { color:var(--trixie-purple); }
+    .welcome-card::after { color:var(--starlight); }
+    .card-item::before { background:linear-gradient(90deg,color-mix(in srgb,var(--rarity-color,#75b9df) 78%,#fff),var(--trixie-purple),var(--starlight)); }
+    .primary-button { border-color:var(--accent-dark); background:linear-gradient(135deg,var(--accent),var(--accent-dark)); }
+    .primary-button:hover { border-color:var(--trixie-deep); background:linear-gradient(135deg,var(--trixie-purple),var(--trixie-deep)); }
+    .soft-button:hover,.subtab:hover,.sort-direction:hover,.theme-toggle:hover,.community-toggle:hover,.pagination button:hover { border-color:var(--accent); }
+    :root[data-theme="dark"] .welcome-card { border-color:color-mix(in srgb,var(--accent) 35%,var(--line)); background:linear-gradient(112deg,color-mix(in srgb,var(--wash-a) 50%,var(--surface)) 0%,var(--surface) 60%,color-mix(in srgb,var(--wash-b) 50%,var(--surface)) 100%); }
+    .theme-picker { position:fixed; z-index:8; right:20px; bottom:20px; }
+    .toast { bottom:92px; }
+    .theme-picker-toggle { display:grid; place-items:center; width:58px; height:58px; padding:4px; overflow:hidden; border:2px solid color-mix(in srgb,var(--accent-dark) 42%,white); border-radius:50%; background:var(--surface); box-shadow:0 5px 20px #23213c30; cursor:pointer; transition:transform .18s,border-color .18s; }
+    .theme-picker-toggle:hover { transform:translateY(-2px) scale(1.04); border-color:var(--accent-dark); }
+    .theme-picker-toggle img { width:100%; height:100%; object-fit:contain; border-radius:50%; }
+    .theme-picker-menu { position:absolute; right:0; bottom:70px; width:226px; padding:13px; border:1px solid var(--line); border-radius:17px; background:var(--surface); box-shadow:0 12px 34px #1b1c3028; }
+    .theme-picker-menu[hidden] { display:none; }
+    .theme-picker-menu > p { margin:0 0 10px; color:var(--muted); font-size:12px; font-weight:750; text-align:center; }
+    .theme-face-grid { display:grid; grid-template-columns:repeat(4,1fr); justify-items:center; gap:9px; }
+    .theme-face-grid button { width:43px; height:43px; display:grid; place-items:center; padding:2px; overflow:hidden; border:2px solid var(--line); border-radius:50%; background:linear-gradient(140deg,var(--accent-soft),var(--surface)); cursor:pointer; transition:transform .16s,border-color .16s,box-shadow .16s; }
+    .theme-face-grid button:hover { transform:translateY(-2px) scale(1.06); border-color:var(--accent); }
+    .theme-face-grid button[aria-pressed="true"] { border-color:var(--accent-dark); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent); }
+    .theme-face-grid img { width:100%; height:100%; object-fit:contain; border-radius:50%; }
+    :where(.theme-picker button):focus-visible { outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent); outline-offset:3px; }
+    .question-layout { grid-template-columns:minmax(250px,.72fr) minmax(0,1.55fr); align-items:start; gap:18px; }
+    .question-compose-card,.question-list { min-width:0; padding:22px; border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line)); border-radius:20px; background:linear-gradient(155deg,var(--surface),color-mix(in srgb,var(--accent-soft) 35%,var(--surface))); box-shadow:0 8px 24px color-mix(in srgb,var(--trixie-purple) 8%,transparent); }
+    .question-compose-card { position:sticky; top:18px; overflow:hidden; }
+    .question-compose-card::after { content:"✦"; position:absolute; top:14px; right:16px; color:var(--accent); font-size:28px; opacity:.36; }
+    .question-compose-card h3,.question-list h3 { margin:7px 0 6px; color:var(--trixie-deep); font-size:19px; letter-spacing:-.025em; }
+    .question-kicker { color:var(--trixie-purple); font-size:10px; font-weight:850; letter-spacing:.11em; text-transform:uppercase; }
+    .question-intro { margin:0 0 16px; color:var(--muted); font-size:12px; line-height:1.6; }
+    .question-name { margin:0 0 10px; }
+    .question-form { display:grid; gap:9px; padding:0; border:0; background:none; }
+    .question-form textarea.control { min-height:120px; margin:0; border-radius:13px; resize:vertical; }
+    .question-form .primary-button { width:100%; min-height:43px; }
+    .question-help { margin:0; text-align:center; }
+    .question-list-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+    .question-list-head h3 { margin-bottom:4px; }
+    .question-list-head .question-intro { margin-bottom:0; }
+    .question-count { min-width:42px; min-height:42px; display:grid; place-items:center; padding:0 9px; border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line)); border-radius:13px; background:var(--accent-soft); color:var(--trixie-deep); font-size:12px; font-weight:800; }
+    .question-search { position:relative; display:block; margin:18px 0 4px; }
+    .question-search > span { position:absolute; z-index:1; top:50%; left:13px; color:var(--accent-dark); font-size:23px; line-height:1; transform:translateY(-53%); }
+    .question-search .control { padding-left:42px; }
+    .question-rows { margin-top:10px; }
+    .question-row { margin:0; padding:16px 0; border-top:1px solid var(--line); }
+    .question-row[hidden] { display:none; }
+    .question-author { display:flex; align-items:center; gap:9px; }
+    .question-avatar { width:31px; height:31px; display:grid; place-items:center; flex:0 0 auto; border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line)); border-radius:11px; background:var(--accent-soft); color:var(--trixie-deep); font-size:12px; font-weight:800; }
+    .question-row h4 { margin:0; }
+    .question-admin { padding:3px 7px; border-radius:999px; background:var(--trixie-lilac); color:var(--trixie-deep); font-size:9px; letter-spacing:.04em; text-transform:uppercase; }
+    .question-text { margin:9px 0 0!important; color:var(--ink)!important; font-size:14px!important; line-height:1.65!important; overflow-wrap:anywhere; }
+    .question-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+    .question-actions button { margin-top:10px; }
+    .question-actions .question-delete { color:#a74e5e; }
+    .question-no-results { margin:18px 0 4px; padding:20px; border:1px dashed var(--line); border-radius:13px; color:var(--muted); font-size:13px; text-align:center; }
+    .thread-content:empty { display:none; }
+    .thread-content { margin-top:12px; padding:0 12px 12px; border:1px solid var(--line); border-radius:13px; background:color-mix(in srgb,var(--accent-soft) 34%,var(--surface)); }
+    .thread-content form { display:flex; gap:8px; margin-top:12px; }
+    .thread-content form .control { min-width:0; }
+    .thread-content form .soft-button { width:auto; flex:0 0 auto; }
+    @media(max-width:760px) { .question-layout { grid-template-columns:1fr; } .question-compose-card { position:static; } }
+    @media(max-width:560px) { .theme-picker { right:14px; bottom:14px; } .theme-picker-toggle { width:54px; height:54px; } .theme-picker-menu { bottom:64px; } .toast { bottom:76px; } .question-compose-card,.question-list { padding:17px; } .thread-content form { flex-direction:column; } }
+    @media(prefers-reduced-motion:reduce) { .theme-picker-toggle,.theme-face-grid button { transition:none; } }
   </style>
 </head>
 <body>
@@ -484,6 +576,21 @@
     <footer>Catálogo de My Little Pony Kayou · Cartas e códigos: <a href="https://cardatlas.com.br/collections/my-little-pony" target="_blank" rel="noreferrer" style="color:inherit">CardAtlas</a></footer>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="theme-picker" id="themePicker">
+    <button class="theme-picker-toggle" id="themePickerToggle" type="button" aria-label="Abrir seletor de tema" aria-expanded="false" aria-controls="themePickerMenu"><img id="themePickerCurrent" src="assets/trixie-mini.png" alt=""></button>
+    <div class="theme-picker-menu" id="themePickerMenu" role="group" aria-label="Escolha um tema" hidden>
+      <p>Escolha seu tema</p>
+      <div class="theme-face-grid">
+        <button type="button" data-palette="trixie" data-image="assets/trixie-mini.png" title="Trixie · tema padrão" aria-label="Tema Trixie, padrão" aria-pressed="true"><img src="assets/trixie-mini.png" alt=""></button>
+        <button type="button" data-palette="twilight" data-image="https://www.vhv.rs/dpng/d/425-4252612_cute-cute-face-face-safe-simple-background-transparent.png" title="Twilight Sparkle" aria-label="Tema Twilight Sparkle" aria-pressed="false"><img src="https://www.vhv.rs/dpng/d/425-4252612_cute-cute-face-face-safe-simple-background-transparent.png" alt="" loading="lazy" referrerpolicy="no-referrer"></button>
+        <button type="button" data-palette="fluttershy" data-image="https://www.vhv.rs/dpng/d/483-4839296_banner-library-library-mlp-fluttershy-headshot-normal-my.png" title="Fluttershy" aria-label="Tema Fluttershy" aria-pressed="false"><img src="https://www.vhv.rs/dpng/d/483-4839296_banner-library-library-mlp-fluttershy-headshot-normal-my.png" alt="" loading="lazy" referrerpolicy="no-referrer"></button>
+        <button type="button" data-palette="applejack" data-image="https://www.clipartmax.com/png/middle/86-869332_applejack-face-by-maybyaghost-apple-jack-my-little-pony-face.png" title="Applejack" aria-label="Tema Applejack" aria-pressed="false"><img src="https://www.clipartmax.com/png/middle/86-869332_applejack-face-by-maybyaghost-apple-jack-my-little-pony-face.png" alt="" loading="lazy" referrerpolicy="no-referrer"></button>
+        <button type="button" data-palette="rarity" data-image="https://image.pngaaa.com/220/1202220-middle.png" title="Rarity" aria-label="Tema Rarity" aria-pressed="false"><img src="https://image.pngaaa.com/220/1202220-middle.png" alt="" loading="lazy" referrerpolicy="no-referrer"></button>
+        <button type="button" data-palette="rainbow" data-image="https://www.clipartmax.com/png/middle/120-1209902_rainbow-dash-cute-face-vector-by-esipode-my-little-pony-face.png" title="Rainbow Dash" aria-label="Tema Rainbow Dash" aria-pressed="false"><img src="https://www.clipartmax.com/png/middle/120-1209902_rainbow-dash-cute-face-vector-by-esipode-my-little-pony-face.png" alt="" loading="lazy" referrerpolicy="no-referrer"></button>
+        <button type="button" data-palette="pinkie" data-image="https://image.pngaaa.com/909/2306909-middle.png" title="Pinkie Pie" aria-label="Tema Pinkie Pie" aria-pressed="false"><img src="https://image.pngaaa.com/909/2306909-middle.png" alt="" loading="lazy" referrerpolicy="no-referrer"></button>
+      </div>
+    </div>
+  </div>
   <dialog id="zoom" onclick="this.close()"><img alt=""></dialog>
   <script>
     (()=>{
@@ -506,10 +613,22 @@
   <script>
     (()=>{
       const root=document.documentElement,button=document.getElementById('themeToggle'),meta=document.querySelector('meta[name="theme-color"]');
-      const update=()=>{const dark=root.dataset.theme==='dark';button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo escuro');button.querySelector('.theme-icon').textContent=dark?'☀':'☾';button.querySelector('.theme-label').textContent=dark?'Modo claro':'Modo escuro';meta.content=dark?'#101b27':'#f3faff'};
+      const update=()=>{const dark=root.dataset.theme==='dark';button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo escuro');button.querySelector('.theme-icon').textContent=dark?'☀':'☾';button.querySelector('.theme-label').textContent=dark?'Modo claro':'Modo escuro';meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()|| (dark?'#101b27':'#f3faff')};
       update();button.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('lixie-theme',dark?'dark':'light')}catch{}update()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-boxes-first-stars1"></script>
+  <script>
+    (()=>{
+      const root=document.documentElement,picker=document.getElementById('themePicker'),toggle=document.getElementById('themePickerToggle'),menu=document.getElementById('themePickerMenu'),current=document.getElementById('themePickerCurrent'),meta=document.querySelector('meta[name="theme-color"]'),options=[...menu.querySelectorAll('[data-palette]')];
+      const close=()=>{menu.hidden=true;toggle.setAttribute('aria-expanded','false')};
+      const select=name=>{const option=options.find(x=>x.dataset.palette===name)||options[0];root.dataset.palette=option.dataset.palette;current.src=option.dataset.image;toggle.setAttribute('aria-label',`Tema atual: ${option.title}. Abrir seletor de tema`);options.forEach(x=>x.setAttribute('aria-pressed',String(x===option)));meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()||'#f3faff';try{localStorage.setItem('lixie-palette',option.dataset.palette)}catch{}};
+      select(root.dataset.palette||'trixie');
+      toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden))});
+      options.forEach(option=>option.addEventListener('click',()=>{select(option.dataset.palette);close()}));
+      document.addEventListener('pointerdown',e=>{if(!picker.contains(e.target))close()});
+      document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+    })();
+  </script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-theme-picker-search1"></script>
 </body>
 </html>

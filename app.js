@@ -90,7 +90,7 @@ function draw(v){
   const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
   const existingImages=new Map([...grid.querySelectorAll('.card-item')].map(card=>[card.dataset.code,card.querySelector('.card-image img')]).filter(([,img])=>img));
   grid.querySelectorAll('.card-item').forEach(card=>io.unobserve(card));
-  el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<label class="soft-button">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${S.edit&&v!='checklist'?'<button class="soft-button" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
+  el.querySelector('.tools').innerHTML=S.admin&&S.edit&&v!='desejos'?`<label class="soft-button">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${v!='checklist'?'<button class="soft-button" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
   if(v!='precos'&&v!='boxcards'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
   const terms=norm(f.q).split(' ').filter(Boolean);
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
@@ -372,14 +372,24 @@ async function apagarPergunta(b){
 async function qa(){
   const el=$('#qa');if(!S.user){el.innerHTML='<p>Conectando…</p>';return}
   const s=await F.getDocs(F.query(F.collection(db,'perguntas'),F.orderBy('t','desc'),F.limit(50)));
-  el.innerHTML=(S.user.anon?`<input class="control" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:'')+`<form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Sua pergunta"></textarea><button class="primary-button">Perguntar</button></form>`
-    +s.docs.map(d=>`<div class="question-row"><h4>${esc(d.data().nome)}${d.data().adm?' · admin':''}</h4><p>${esc(d.data().texto)}</p><button data-q="${d.id}">Ver respostas / responder</button>${S.admin?` <button class="danger" data-act="del" data-id="${d.id}">Apagar</button>`:''}<div></div></div>`).join('');
+  el.innerHTML=`<div class="question-layout">
+    <section class="question-compose-card"><span class="question-kicker">✦ Espaço da comunidade</span><h3>Tem uma dúvida?</h3><p class="question-intro">Pergunte sobre cartas, boxes ou coleções. A comunidade pode ajudar.</p>
+      ${S.user.anon?`<input class="control question-name" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:''}
+      <form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Escreva sua pergunta..."></textarea><button class="primary-button">✦ Publicar pergunta</button><p class="question-help">Você pode enviar uma pergunta por hora.</p></form>
+    </section>
+    <section class="question-list"><div class="question-list-head"><div><span class="question-kicker">✧ Conversas recentes</span><h3>Perguntas da comunidade</h3><p class="question-intro">Pesquise pelo assunto, personagem ou autor.</p></div><span class="question-count" id="questionCount">${s.size}</span></div>
+      <label class="question-search"><span aria-hidden="true">⌕</span><input class="control" id="questionSearch" type="search" placeholder="Buscar perguntas..." autocomplete="off"></label>
+      <p class="question-no-results" id="questionNoResults" hidden>Nenhuma pergunta encontrada. Tente outro termo.</p>
+      <div class="question-rows" id="questionRows">${s.docs.map(d=>{const data=d.data(),search=norm(`${data.nome||''} ${data.texto||''}`);return `<article class="question-row" data-search="${esc(search)}"><div class="question-author"><span class="question-avatar" aria-hidden="true">${esc((data.nome||'A').slice(0,1).toUpperCase())}</span><h4>${esc(data.nome)}${data.adm?' <span class="question-admin">admin</span>':''}</h4></div><p class="question-text">${esc(data.texto)}</p><div class="question-actions"><button type="button" data-q="${d.id}">✧ Ver respostas e responder</button>${S.admin?`<button type="button" class="question-delete" data-act="del" data-id="${d.id}">Apagar</button>`:''}</div><div class="thread-content"></div></article>`}).join('')}</div>
+    </section>
+  </div>`;
   if($('#qnome'))$('#qnome').oninput=e=>S.nome=e.target.value;
+  $('#questionSearch').oninput=e=>{const q=norm(e.target.value.trim());let visible=0;el.querySelectorAll('.question-row').forEach(row=>{const match=!q||row.dataset.search.includes(q);row.hidden=!match;if(match)visible++});$('#questionNoResults').hidden=visible>0;$('#questionCount').textContent=q?`${visible}/${s.size}`:String(s.size)};
   const msg=texto=>({texto,adm:S.admin,nome:S.user.anon?(S.nome?.trim()||'Anônimo'):S.user.nome,uid:S.user.uid,t:F.serverTimestamp()});
   $('#ask').onsubmit=async e=>{e.preventDefault();const w=F.writeBatch(db);w.set(F.doc(F.collection(db,'perguntas')),msg(e.target[0].value.trim()));w.set(F.doc(db,'limites',S.user.uid),{t:F.serverTimestamp()});
     try{await w.commit();qa()}catch{toast('Você já perguntou na última hora.')}};
   el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async function open(){const col=F.collection(db,'perguntas',b.dataset.q,'respostas'),r=await F.getDocs(F.query(col,F.orderBy('t')));
-    const box=b.nextElementSibling;box.innerHTML=r.docs.map(d=>`<div class="thread-entry"><b>${esc(d.data().nome)}${d.data().adm?' · admin':''}</b>: ${esc(d.data().texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Responder"></form>';
+    const box=b.closest('.question-row').querySelector('.thread-content');box.innerHTML=r.docs.map(d=>`<div class="thread-entry"><b>${esc(d.data().nome)}${d.data().adm?' · admin':''}</b>: ${esc(d.data().texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>';
     box.querySelector('form').onsubmit=async e=>{e.preventDefault();await F.addDoc(col,msg(e.target[0].value.trim()));open()}});
 }
 
