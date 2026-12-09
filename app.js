@@ -26,15 +26,31 @@ const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firest
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR CR XR AR OR BP SC SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
 const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
+const rarityLevel=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=32?3:4;return r.includes('◇')?Math.min(4,n+1):n};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
-const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{},txt:{},boxes:{},names:{}};
+const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:{},boxes:{},names:{}};
 let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
 const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
 
 const price=c=>S.prices[id(c.code)]?.p??null; /* sem preço até o admin definir */
 const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{const m=e.regex.exec(c.n);if(m&&m.index<pos){pos=m.index;best=i}});return best};
+const WELCOME_DEFAULTS={hero_kicker:'✦ um cantinho mágico ✦',hero_title:'Bem-vinda ao mundo das cartas!',hero_desc:'Explore o catálogo, encontre suas favoritas e guarde cada descoberta.',hero_alt:'Trixie, a grande e poderosa, com sua capa mágica'};
+function updateWelcome(){
+  $('#welcomeKicker').textContent=S.txt.hero_kicker??WELCOME_DEFAULTS.hero_kicker;
+  $('#welcomeTitle').textContent=S.txt.hero_title??WELCOME_DEFAULTS.hero_title;
+  $('#welcomeDescription').textContent=S.txt.hero_desc??WELCOME_DEFAULTS.hero_desc;
+  const img=$('#welcomeImage'),src=S.txt.hero_image||'assets/trixie-portrait.png';
+  if(img.getAttribute('src')!==src)img.src=src;
+  img.alt=S.txt.hero_alt??WELCOME_DEFAULTS.hero_alt;
+  const visible=S.txt.hero_visible!==false,editing=S.admin&&S.edit;
+  $('#welcomeCard').hidden=!visible&&!editing;
+  $('#welcomeEditorBar').hidden=!editing;
+  $('#welcomeVisibility').checked=visible;
+  $('#welcomeHiddenNote').hidden=visible||!editing;
+  const reset=$('#welcomeImageReset');if(reset)reset.hidden=!S.txt.hero_image;
+}
 
 /* telas de cartas: Preços, Checklist e Lista de Desejos */
 const views=['precos','checklist','desejos','boxcards'];
@@ -54,6 +70,8 @@ function setup(v){
 }
 function draw(v){
   const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
+  const existingImages=new Map([...grid.querySelectorAll('.card-item')].map(card=>[card.dataset.code,card.querySelector('.card-image img')]).filter(([,img])=>img));
+  grid.querySelectorAll('.card-item').forEach(card=>io.unobserve(card));
   el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<label class="soft-button">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${S.edit&&v!='checklist'?'<button class="soft-button" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
   if(v!='precos'&&v!='boxcards'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
   const terms=norm(f.q).split(' ').filter(Boolean);
@@ -69,7 +87,7 @@ function draw(v){
   L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
-    return `<article class="card-item" data-code="${code}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
+    return `<article class="card-item" data-code="${code}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
     <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(c.boxes[0])}</span>`}</div>
@@ -79,7 +97,11 @@ function draw(v){
     pg.hidden=!L.length;
     const btn=pg.querySelector('button');btn.hidden=rest<=0;btn.textContent=`Carregar mais (faltam ${rest} ${rest==1?'carta':'cartas'})`;
     pg.querySelector('.page-count').textContent=rest>0?`Mostrando ${shown} de ${L.length}`:`Todas as ${L.length} ${L.length==1?'carta carregada':'cartas carregadas'}`}
-  grid.querySelectorAll('.card-item').forEach(a=>io.observe(a));
+  grid.querySelectorAll('.card-item').forEach(card=>{
+    const image=existingImages.get(card.dataset.code)||S.imageEls[`${v}:${id(card.dataset.code)}`];
+    if(image?.complete&&image.naturalWidth)card.querySelector('.card-image').append(image);
+    else if(!image)io.observe(card);
+  });
 }
 const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
 function setHeartUI(code,on){
@@ -87,19 +109,42 @@ function setHeartUI(code,on){
     const button=card.querySelector('[data-act="heart"]');if(!button)return;
     button.classList.toggle('active',on);button.textContent=on?'♥':'♡';button.setAttribute('aria-pressed',String(on));
     button.setAttribute('aria-label',on?'Remover da lista de desejos':'Adicionar à lista de desejos');
+    if(on){button.classList.remove('pop');void button.offsetWidth;button.classList.add('pop');setTimeout(()=>button.classList.remove('pop'),360)}
   });
+  if(!on&&S.f.desejos)draw('desejos');
 }
 function setHeartCount(code,count){
   document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
     const label=card.querySelector('.card-price small');if(label)label.textContent=`♥ ${count||0}`;
   });
 }
+function setCardPrice(code,value){
+  document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
+    const button=card.querySelector('.card-price button');if(button)button.textContent=value==null?'Sem preço':money(value);
+  });
+}
+function setCardImage(code,src){
+  document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
+    const view=card.closest('[data-view]')?.dataset.view||'precos',key=`${view}:${id(code)}`,im=new Image();S.imageEls[key]=im;
+    im.onload=()=>{if(S.imageEls[key]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item`)].find(item=>item.dataset.code===code),old=current?.querySelector('.card-image img');if(current)old?old.replaceWith(im):current.querySelector('.card-image').append(im)};
+    im.src=src;
+  });
+}
+function setOwnedUI(code,count){
+  document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;const value=card.querySelector('.quantity span');if(value)value.textContent=count});
+  const f=S.f.checklist,el=$('[data-view="checklist"]');if(!f||!el)return;
+  const terms=norm(f.q).split(' ').filter(Boolean),matches=all.filter(c=>{const q=S.own[c.code]||0,text=norm(c.code+' '+c.n+' '+c.r);return(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))&&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
+  el.querySelector('.results-bar').textContent=`${matches.length} cartas · você tem ${matches.filter(c=>S.own[c.code]).length}`;
+}
 
 /* imagens: mesmo esquema do site pessoal (reduz, salva no Firestore, carrega só na tela) */
 const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
-  const code=e.target.dataset.code, k=id(code);
-  {const fk=fotoKey(k);if(S.fotos[fk]&&!S.cache[k])S.cache[k]=(await F.getDoc(F.doc(db,'imagens',fk))).data()?.img}
-  const im=new Image();im.onload=()=>{im.classList.toggle('land',im.width>im.height);e.target.querySelector('.card-image').append(im)};
+  const code=e.target.dataset.code,k=id(code),view=e.target.closest('[data-view]')?.dataset.view||'precos',imageKey=`${view}:${k}`;
+  const attach=im=>{if(S.imageEls[imageKey]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item`)].find(card=>card.dataset.code===code);if(current&&!current.querySelector('.card-image img'))current.querySelector('.card-image').append(im)};
+  if(S.imageEls[imageKey]){const im=S.imageEls[imageKey];if(im.complete&&im.naturalWidth)attach(im);return}
+  const im=new Image();S.imageEls[imageKey]=im;
+  im.onload=()=>attach(im);im.onerror=()=>{if(S.imageEls[imageKey]===im)delete S.imageEls[imageKey]};
+  try{const fk=fotoKey(k);if(S.fotos[fk]&&!S.cache[k])S.cache[k]=(await F.getDoc(F.doc(db,'imagens',fk))).data()?.img}catch{}
   im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'400px'});
 async function shrink(file){const im=await createImageBitmap(file),c=document.createElement('canvas');c.width=Math.min(420,im.width);c.height=Math.round(im.height*c.width/im.width);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
@@ -107,12 +152,14 @@ async function upload(files,forced){
   const key=s=>s.toUpperCase().replace(/[^A-Z0-9◇?]/g,''), map=new Map([...all.map(c=>[key(c.code),c.code]),...boxes.map(b=>[key(boxKey(b)),boxKey(b)])]);let ok=0;const bad=[];
   for(const f of files){const code=forced||map.get(key(f.name.replace(/\.[^.]+$/,'')));
     try{if(!code)throw 0;const k=id(code),img=await shrink(f),t=Date.now(),b=F.writeBatch(db);
-      b.set(F.doc(db,'imagens',k),{img});b.set(F.doc(db,'meta','fotos'),{[k]:t},{merge:true});await b.commit();S.cache[k]=img;S.fotos[k]=t;toast(`Enviando ${++ok}/${files.length}`)}
+      b.set(F.doc(db,'imagens',k),{img});b.set(F.doc(db,'meta','fotos'),{[k]:t},{merge:true});await b.commit();S.cache[k]=img;S.fotos[k]=t;if(cards.has(code))setCardImage(code,img);toast(`Enviando ${++ok}/${files.length}`)}
     catch(e){bad.push(f.name)}}
   redraw();drawBoxes();toast(`${ok} salvas`+(bad.length?` · falharam: ${bad.slice(0,3).join(', ')}`:''));
 }
 document.addEventListener('change',e=>{if(e.target.matches('[data-bulk]'))upload([...e.target.files]);
-  if(e.target.matches('[data-import]')){const f=e.target.files[0];e.target.value='';importar(f)}});
+  if(e.target.matches('[data-import]')){const f=e.target.files[0];e.target.value='';importar(f)}
+  if(e.target.matches('[data-welcome-image]')){const f=e.target.files[0];e.target.value='';saveWelcomeImage(f)}
+  if(e.target.id=='welcomeVisibility')setWelcomeVisibility(e.target.checked)});
 
 /* preço de todas as cartas de uma raridade (modo edição, só admin) */
 function bulkPrice(v){
@@ -134,8 +181,8 @@ function bulkPrice(v){
     try{
       for(let i=0;i<L.length;i+=400){const w=F.writeBatch(db);
         L.slice(i,i+400).forEach(c=>{const ref=F.doc(db,'precos',id(c.code));v==null?w.delete(ref):w.set(ref,{p:v})});await w.commit()}
-      L.forEach(c=>{const k=id(c.code);v==null?delete S.prices[k]:S.prices[k]={p:v}});
-      d.close();redraw();toast(`${L.length} cartas ${r} atualizadas.`);
+      L.forEach(c=>{const k=id(c.code);v==null?delete S.prices[k]:S.prices[k]={p:v};setCardPrice(c.code,v)});
+      d.close();toast(`${L.length} cartas ${r} atualizadas.`);
     }catch(err){console.error(err);$('#bpOk').disabled=false;toast('Não foi possível salvar.')}
   };
   d.showModal();
@@ -168,6 +215,8 @@ async function importar(file){
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
   if(act=='edit'){setEdit(!S.edit);return}
+  if(act=='welcome-edit'){return editWelcome()}
+  if(act=='welcome-image-reset'){return resetWelcomeImage()}
   if(act=='boxlogo'){if(!S.admin)return;const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],b.dataset.key);i.click();return}
   if(act=='del'){return apagarPergunta(b)}
   if(act=='bulkprice'){return bulkPrice(b.closest('[data-view]')?.dataset.view)}
@@ -182,10 +231,10 @@ document.addEventListener('click',async e=>{
       b.setAttribute('aria-expanded',open);b.textContent=`Em ${n} boxes ${open?'▴':'▾'}`;return}
     if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
       else{const im=b.querySelector('img');if(im){$('#zoom img').src=im.src;$('#zoom').showModal()}}return}
-    if(act=='price'){if(!S.admin||!S.edit)return;const c=cards.get(code),cur=price(c),t=prompt('Preço (R$) — deixe vazio para remover o preço',cur==null?'':String(cur).replace('.',','));if(t===null)return;
-      const x=t.trim();if(!x){delete S.prices[k];await F.deleteDoc(F.doc(db,'precos',k));redraw();return}
+    if(act=='price'){if(!S.admin||!S.edit)return;const c=cards.get(code),cur=price(c),values=await fieldsDlg('Editar preço',[{label:`Preço da carta ${code} (R$)`,cur:cur==null?'':String(cur).replace('.',','),def:'Ex.: 12,50'}],'Deixe vazio para remover o preço.');if(!values)return;
+      const x=values[0].trim();if(!x){delete S.prices[k];await F.deleteDoc(F.doc(db,'precos',k));setCardPrice(code,null);return}
       const v=parseFloat(x.replace(',','.'));if(!(v>=0))return toast('Preço inválido');
-      S.prices[k]={p:v};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);redraw();return}
+      S.prices[k]={p:v};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);setCardPrice(code,v);return}
     if(act=='name'){if(!S.admin||!S.edit)return;const c=cards.get(code),t=prompt('Nome da carta — deixe vazio para voltar ao original',c.n);if(t===null)return;
       const x=t.trim(),ref=F.doc(db,'meta','nomes');
       if(!x||x==c.o){await F.setDoc(ref,{[nk(code)]:F.deleteField()},{merge:true});delete S.names[nk(code)];c.n=c.o}
@@ -195,7 +244,9 @@ document.addEventListener('click',async e=>{
     if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
       on?S.wish.add(code):S.wish.delete(code);setHeartUI(code,on);b.disabled=false;return}
-    const q=Math.max(0,(S.own[code]||0)+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];draw('checklist');
+    const before=S.own[code]||0,q=Math.max(0,before+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];
+    const statusFits=n=>{const filter=S.f.checklist.st;return !filter||(filter=='miss'?!n:filter=='has'?n>0:n>1)};
+    if(S.f.checklist.st&&statusFits(before)!==statusFits(q))draw('checklist');else setOwnedUI(code,q);
     await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q:S.own});
   }catch(err){console.error(err);b.disabled=false;toast('Não foi possível salvar.')}
 });
@@ -354,7 +405,7 @@ function drawBlocks(){
 }
 function refreshAdmin(){
   const edit=$('#adminEdit');edit.hidden=!S.admin;edit.textContent=S.edit?'✓ Pronto':'✏️ Editar';edit.setAttribute('aria-pressed',String(S.edit));
-  drawTexts();drawBlocks();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b);
+  updateWelcome();drawTexts();drawBlocks();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b);
 }
 function setEdit(on){S.edit=on;redraw();drawBoxes();refreshAdmin()}
 function textDlg({head,title,body,showTitle,extra,hint}){return new Promise(res=>{
@@ -393,6 +444,41 @@ function fieldsDlg(head,fields,hint='Deixe vazio para voltar ao padrão.'){retur
   $('#fdOk').onclick=()=>fin(fields.map((f,i)=>d.querySelector(`[data-i="${i}"]`).value.trim()));
   $('#fdNo').onclick=()=>fin(null);d.oncancel=()=>fin(null);d.showModal();
 })}
+async function editWelcome(){
+  if(!S.admin||!db)return;
+  const fields=[
+    {key:'hero_kicker',label:'Chamada pequena',def:WELCOME_DEFAULTS.hero_kicker},
+    {key:'hero_title',label:'Título',def:WELCOME_DEFAULTS.hero_title},
+    {key:'hero_desc',label:'Descrição',def:WELCOME_DEFAULTS.hero_desc},
+    {key:'hero_alt',label:'Descrição da imagem (acessibilidade)',def:WELCOME_DEFAULTS.hero_alt}
+  ];
+  const values=await fieldsDlg('Editar banner',fields.map(f=>({label:f.label,cur:S.txt[f.key]??f.def,def:f.def})), 'O texto padrão restaura esse campo. Para a imagem, use o botão “Trocar imagem”.');
+  if(!values)return;
+  const update={};fields.forEach((f,i)=>update[f.key]=values[i]===f.def?F.deleteField():values[i]);
+  try{await saveTxt(update);fields.forEach((f,i)=>values[i]===f.def?delete S.txt[f.key]:S.txt[f.key]=values[i]);updateWelcome();toast('Banner atualizado.')}
+  catch(err){console.error(err);toast('Não foi possível salvar o banner.')}
+}
+async function saveWelcomeImage(file){
+  if(!file||!S.admin||!db)return;
+  try{
+    const source=await createImageBitmap(file),scale=Math.min(1,700/Math.max(source.width,source.height));
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
+    canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+    const image=canvas.toDataURL('image/png');if(image.length>900000)return toast('Essa imagem é grande demais. Escolha um PNG menor.');
+    await saveTxt({hero_image:image});S.txt.hero_image=image;updateWelcome();toast('Imagem do banner atualizada.');
+  }catch(err){console.error(err);toast('Não foi possível salvar essa imagem.')}
+}
+async function resetWelcomeImage(){
+  if(!S.admin||!db)return;
+  try{await saveTxt({hero_image:F.deleteField()});delete S.txt.hero_image;updateWelcome();toast('Imagem original restaurada.')}
+  catch(err){console.error(err);toast('Não foi possível restaurar a imagem.')}
+}
+async function setWelcomeVisibility(visible){
+  if(!S.admin||!db)return;
+  const toggle=$('#welcomeVisibility');
+  try{await saveTxt({hero_visible:visible});S.txt.hero_visible=visible;updateWelcome();toast(visible?'Banner visível para visitantes.':'Banner oculto para visitantes.')}
+  catch(err){console.error(err);toggle.checked=!visible;toast('Não foi possível alterar a visibilidade.')}
+}
 async function saveFields(prefix,fields,vals){
   const o={},loc=[];
   fields.forEach((f,i)=>{const k=prefix+f.key,raw=vals[i];
@@ -469,20 +555,20 @@ async function editBox(b){
   d.showModal();
 }
 
-function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==p));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));if(p=='perguntas'&&db)qa()}
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==p));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos')}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.page));
 $('#communityToggle').onclick=()=>$('#communityMenu').hidden=!$('#communityMenu').hidden;
-views.forEach(setup);redraw();drawBoxes();account();drawTexts();drawBlocks();
+views.forEach(setup);redraw();drawBoxes();account();updateWelcome();drawTexts();drawBlocks();
 
 if(FIREBASE.apiKey){
   const u='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
-  F.onSnapshot(F.collection(db,'coracoes'),s=>{s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})});F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[fx(d.id)]=d.data());redraw()});
+  F.onSnapshot(F.collection(db,'coracoes'),s=>{s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})});F.onSnapshot(F.collection(db,'precos'),s=>{s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
-  F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};drawTexts();drawBlocks()});
+  F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};updateWelcome();drawTexts();drawBlocks()});
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
