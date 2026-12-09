@@ -321,10 +321,11 @@
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
 
     /* Botões e seletores com o mesmo acabamento azul */
-    .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.primary-button,.pagination button,.quantity button,.meta-more {
+    .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.primary-button,.pagination button {
       min-height:40px; border:1px solid #c9dfef; border-radius:12px; font-family:inherit; font-weight:700;
       transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s,transform .16s;
     }
+    .quantity button,.meta-more { min-height:0; border:1px solid #c9dfef; border-radius:9px; font-family:inherit; font-weight:700; }
     .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.pagination button {
       background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--surface) 88%,var(--accent-soft)));
       box-shadow:0 2px 5px #285f8010;
