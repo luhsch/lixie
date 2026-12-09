@@ -20,7 +20,7 @@ const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 U
 const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
-const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{}};
+const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{},txt:{},boxes:{}};
 let F,A,db,auth;
 
 const price=c=>S.prices[id(c.code)]?.p??null; /* sem preço até o admin definir */
@@ -140,11 +140,13 @@ async function importar(file){
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
-  if(act=='edit'){S.edit=!S.edit;redraw();drawBoxes();return}
+  if(act=='edit'){setEdit(!S.edit);return}
   if(act=='boxlogo'){if(!S.admin)return;const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],b.dataset.key);i.click();return}
   if(act=='del'){return apagarPergunta(b)}
   if(act=='bulkprice'){return bulkPrice()}
   if(act=='export'){return exportar()}
+  if(['txtedit','blocoadd','blocoedit','blocodel','blocomove'].includes(act))return textAct(b,act);
+  if(act=='boxedit')return editBox(S.f.boxcards.box);
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
     if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
@@ -178,12 +180,12 @@ function drawBoxes(){
   el.querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 function boxInfo(b){
-  const I=(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, cnt={};
+  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, cnt={};
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
   const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
   const val=v=>v==null||v===''?'—':esc(v);
   $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div><h3>${esc(b)}</h3><p class="muted">${esc(M.date)} · ${esc(GRUPOS[M.group]||M.group)}</p>
-    <div class="box-stats"><div><b>${val(I.pacotes)}</b><span>pacotes por box</span></div><div><b>${val(I.cartas)}</b><span>cartas por pacote</span></div><div><b>${boxCount[b]||0}</b><span>cartas diferentes</span></div></div>${I.nota?`<p class="muted">${esc(I.nota)}</p>`:''}</div></div>
+    <div class="box-stats"><div><b>${val(I.pacotes)}</b><span>pacotes por box</span></div><div><b>${val(I.cartas)}</b><span>cartas por pacote</span></div><div><b>${boxCount[b]||0}</b><span>cartas diferentes</span></div></div>${I.nota?`<p class="muted">${esc(I.nota)}</p>`:''}${S.admin&&S.edit?'<button class="soft-button" data-act="boxedit" style="width:auto;padding:8px 12px;margin:8px 0">✏️ Editar informações da box</button>':''}</div></div>
     <h3>Pull rate</h3>${Object.keys(got).length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
     <div class="table-wrap"><table class="pull-table"><thead><tr><th>Raridade</th><th>Pull rate</th><th>Cartas na box</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>`;
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
@@ -271,10 +273,107 @@ async function qa(){
     box.querySelector('form').onsubmit=async e=>{e.preventDefault();await F.addDoc(col,msg(e.target[0].value.trim()));open()}});
 }
 
+/* ===== edição de textos e informações pelo admin (salvo no Firestore, em meta/textos e meta/boxes) ===== */
+document.head.append(Object.assign(document.createElement('style'),{textContent:
+`.blocos:not(:empty){margin-bottom:18px}.bloco{margin:0 0 12px;padding:18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.bloco h3{margin:0 0 4px;font-size:17px}.bloco p{margin:6px 0 0;color:var(--ink);font-size:14px;line-height:1.65;white-space:pre-wrap}
+.bloco-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.bloco-tools .soft-button{width:auto;margin:0;padding:6px 10px;font-size:12px}`}));
+const fab=document.createElement('button');fab.className='primary-button';
+fab.style.cssText='position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 6px 20px #0003;display:none';document.body.append(fab);fab.onclick=()=>setEdit(!S.edit);
+const saveTxt=o=>F.setDoc(F.doc(db,'meta','textos'),o,{merge:true});
+const statics=()=>[...document.querySelectorAll('.page')].flatMap(p=>[...p.querySelectorAll('.page-heading h2,.page-heading p,.empty-state h3,.empty-state p')].map((el,i)=>({el,key:`${p.id}_${el.tagName.toLowerCase()}${i}`})));
+function drawTexts(){
+  const ed=S.admin&&S.edit;
+  statics().forEach(({el,key})=>{
+    if(el.dataset.def==null)el.dataset.def=el.textContent;
+    el.dataset.key=key;
+    const v=S.txt[key]??el.dataset.def;
+    el.hidden=!v&&!ed;
+    el.innerHTML=esc(v||(ed?'(texto vazio)':''))+(ed?' <button class="soft-button" data-act="txtedit" title="Editar texto" style="width:auto;margin:0 0 0 8px;padding:2px 8px;font-size:12px;vertical-align:middle">✏️</button>':'');
+  });
+}
+function drawBlocks(){
+  const ed=S.admin&&S.edit;
+  document.querySelectorAll('.page').forEach(p=>{
+    let c=p.querySelector(':scope > .blocos');
+    if(!c){c=document.createElement('div');c.className='blocos';const h=p.querySelector(':scope > .page-heading');h?h.after(c):p.prepend(c)}
+    const L=S.txt[p.id+'_blocos']||[], at=i=>`data-page="${p.id}" data-i="${i}"`;
+    c.innerHTML=L.map((b,i)=>`<article class="bloco">${b.t?`<h3>${esc(b.t)}</h3>`:''}<p>${esc(b.p)}</p>${ed?`<div class="bloco-tools"><button class="soft-button" data-act="blocoedit" ${at(i)}>✏️ Editar</button><button class="soft-button" data-act="blocomove" data-d="-1" ${at(i)}>↑</button><button class="soft-button" data-act="blocomove" data-d="1" ${at(i)}>↓</button><button class="soft-button danger" data-act="blocodel" ${at(i)}>🗑 Apagar</button></div>`:''}</article>`).join('')
+      +(ed?`<button class="subtab" data-act="blocoadd" data-page="${p.id}">➕ Adicionar texto</button>`:'');
+  });
+}
+function refreshAdmin(){
+  fab.style.display=S.admin?'':'none';fab.textContent=S.edit?'✅ Pronto':'✏️ Modo edição';
+  drawTexts();drawBlocks();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b);
+}
+function setEdit(on){S.edit=on;redraw();drawBoxes();refreshAdmin()}
+function textDlg({head,title,body,showTitle,extra,hint}){return new Promise(res=>{
+  let d=$('#txtDlg');if(!d){d=document.createElement('dialog');d.id='txtDlg';document.body.append(d)}
+  d.innerHTML=`<div class="account-card" style="width:min(520px,90vw)"><h3>${esc(head)}</h3>${showTitle?`<input class="control" id="tdT" maxlength="120" placeholder="Título (opcional)" value="${esc(title||'')}" style="margin-bottom:8px">`:''}
+    <textarea class="control" id="tdB" rows="7" placeholder="Texto" style="height:auto;padding:10px">${esc(body||'')}</textarea>${hint?`<p class="muted">${esc(hint)}</p>`:''}
+    <p style="margin-top:12px"><button class="primary-button" id="tdOk">Salvar</button> ${extra?`<button class="soft-button danger" id="tdX" style="width:auto">${esc(extra)}</button> `:''}<button class="soft-button" id="tdNo" style="width:auto">Cancelar</button></p></div>`;
+  let done=false;const fin=v=>{if(done)return;done=true;d.close();res(v)};
+  $('#tdOk').onclick=()=>fin({title:$('#tdT')?.value.trim()||'',body:$('#tdB').value.trim()});
+  if(extra)$('#tdX').onclick=()=>fin({extra:1});
+  $('#tdNo').onclick=()=>fin(null);d.oncancel=()=>fin(null);d.showModal();
+})}
+async function textAct(b,act){
+  if(!S.admin||!db)return;
+  try{
+    if(act=='txtedit'){
+      const el=b.closest('[data-key]'),key=el.dataset.key,cur=S.txt[key]??el.dataset.def;
+      const r=await textDlg({head:'Editar texto',body:cur,extra:'Restaurar padrão',hint:'Deixe vazio para apagar o texto.'});if(!r)return;
+      if(r.extra){await saveTxt({[key]:F.deleteField()});delete S.txt[key]}else{await saveTxt({[key]:r.body});S.txt[key]=r.body}
+      return drawTexts();
+    }
+    const page=b.dataset.page,i=+b.dataset.i,L=[...(S.txt[page+'_blocos']||[])];
+    if(act=='blocoadd'){const r=await textDlg({head:'Novo texto',showTitle:true});if(!r||!(r.title||r.body))return;L.push({t:r.title,p:r.body})}
+    else if(act=='blocoedit'){const x=L[i],r=await textDlg({head:'Editar texto',showTitle:true,title:x.t,body:x.p,extra:'Apagar'});if(!r)return;if(r.extra)L.splice(i,1);else L[i]={t:r.title,p:r.body}}
+    else if(act=='blocodel'){if(!confirm('Apagar este texto?'))return;L.splice(i,1)}
+    else if(act=='blocomove'){const j=i+ +b.dataset.d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
+    await saveTxt({[page+'_blocos']:L});S.txt[page+'_blocos']=L;drawBlocks();
+  }catch(err){console.error(err);toast('Não foi possível salvar.')}
+}
+async function saveBox(k,val){
+  const ref=F.doc(db,'meta','boxes');
+  try{await F.updateDoc(ref,{[k]:val})}catch(e){if(e.code=='not-found')await F.setDoc(ref,{[k]:val});else throw e}
+}
+async function editBox(b){
+  if(!S.admin||!db||!b)return;
+  const k=boxKey(b),has=!!S.boxes[k],I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},pull=I.pull||{};
+  const rs=Object.keys(pull).sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
+  let d=$('#boxDlg');if(!d){d=document.createElement('dialog');d.id='boxDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
+  const ta=(id,rows,v)=>`<textarea class="control" id="${id}" rows="${rows}" style="height:auto;padding:10px">${esc(v)}</textarea>`;
+  d.innerHTML=`<div class="account-card" style="width:min(520px,92vw)"><h3>${esc(b)}</h3>
+    <p class="muted">Pacotes por box</p><input class="control" id="bePac" value="${esc(I.pacotes??'')}">
+    <p class="muted">Cartas por pacote</p><input class="control" id="beCar" value="${esc(I.cartas??'')}">
+    <p class="muted">Pull rate — uma raridade por linha. Ex.: <b>SSR: 1:2.25</b> ou <b>R: 3 por pacote</b></p>${ta('bePull',9,rs.map(r=>`${r}: ${pull[r]}`).join('\n'))}
+    <p class="muted">Observações</p>${ta('beNota',4,I.nota||'')}
+    <p style="margin-top:12px"><button class="primary-button" id="beOk">Salvar</button> ${has?'<button class="soft-button" id="beReset" style="width:auto">Restaurar padrão</button> ':''}<button class="soft-button" id="beNo" style="width:auto">Cancelar</button></p></div>`;
+  $('#beNo').onclick=()=>d.close();
+  if(has)$('#beReset').onclick=async()=>{
+    if(!confirm('Voltar às informações originais desta box?'))return;
+    try{await F.updateDoc(F.doc(db,'meta','boxes'),{[k]:F.deleteField()});delete S.boxes[k];d.close();boxInfo(b);toast('Restaurado.')}
+    catch(err){console.error(err);toast('Não foi possível restaurar.')}};
+  $('#beOk').onclick=async()=>{
+    const num=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
+    const val={},pc=num($('#bePac').value),cc=num($('#beCar').value),nt=$('#beNota').value.trim(),pl={},bad=[];
+    if(pc!==undefined)val.pacotes=pc;if(cc!==undefined)val.cartas=cc;
+    for(const l of $('#bePull').value.split('\n')){if(!l.trim())continue;
+      const m=/^\s*([^:=\s]+)\s*[:=]?\s*(.+?)\s*$/.exec(l);m?pl[m[1]]=m[2]:bad.push(l)}
+    if(bad.length)return toast(`Linha inválida no pull rate: ${bad[0].slice(0,30)}`);
+    if(Object.keys(pl).length)val.pull=pl;if(nt)val.nota=nt;
+    $('#beOk').disabled=true;
+    try{await saveBox(k,val);S.boxes[k]=val;d.close();boxInfo(b);toast('Box atualizada.')}
+    catch(err){console.error(err);$('#beOk').disabled=false;toast('Não foi possível salvar.')}
+  };
+  d.showModal();
+}
+
 function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==p));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));if(p=='perguntas'&&db)qa()}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.page));
 $('#communityToggle').onclick=()=>$('#communityMenu').hidden=!$('#communityMenu').hidden;
-views.forEach(setup);redraw();drawBoxes();account();
+views.forEach(setup);redraw();drawBoxes();account();drawTexts();drawBlocks();
 
 if(FIREBASE.apiKey){
   const u='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
@@ -283,9 +382,11 @@ if(FIREBASE.apiKey){
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
   col('coracoes',(k,d)=>S.hearts[k]=d.n);F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[d.id]=d.data());redraw()});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
+  F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};drawTexts();drawBlocks()});
+  F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
-    if(!x){account();redraw();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
+    if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
     {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
       if(!anon&&(await F.getDoc(F.doc(db,'banidos',x.uid))).exists()){toast('Esta conta está bloqueada.');return A.signOut(auth)}
       S.user={uid:x.uid,nome,anon};
@@ -293,6 +394,6 @@ if(FIREBASE.apiKey){
         S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
       S.own=(await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{};
       (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(d.data().code))}
-    account();redraw();drawBoxes();qa();
+    account();redraw();drawBoxes();refreshAdmin();qa();
   });
 }
