@@ -352,9 +352,67 @@
     :root[data-theme="dark"] .control { border-color:#35516a; background-color:#182635; box-shadow:0 2px 7px #0002; }
     :root[data-theme="dark"] select.control option:checked { background:#294a63; color:#e5f2fa; }
     @media (prefers-reduced-motion:reduce) { .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.primary-button,.pagination button,.quantity button { transition:none; } }
+
+    /* Identidade da Grande e Poderosa: azul mágico, capa lilás e estrelas */
+    :root { --paper:#f7f8ff; --surface:#fff; --ink:#2d3652; --muted:#78839d; --line:#e0e4f3; --accent:#69b4df; --accent-dark:#477fb2; --accent-soft:#edf5ff; --trixie-purple:#8866c8; --trixie-deep:#5d4d91; --trixie-lilac:#f1eaff; --starlight:#f0c969; }
+    body { background:radial-gradient(ellipse at 5% 8%,#e4f5ff 0,transparent 34%),radial-gradient(ellipse at 96% 2%,#efe9ff 0,transparent 29%),var(--paper); }
+    .mark { border-color:#b9d9ec; background:linear-gradient(145deg,#55a8d3,#66559e); box-shadow:0 5px 16px #5c559426; }
+    .eyebrow { color:var(--trixie-deep); }
+    nav { border-bottom-color:#d9dbee; }
+    .tab.active { color:var(--trixie-deep); border-bottom-color:var(--trixie-purple); background:linear-gradient(180deg,#f6f0ff00,#eee8fb); }
+    .tab:hover { color:var(--trixie-purple); }
+    .page-heading h2::before { content:"✦"; display:inline-block; margin-right:10px; color:var(--trixie-purple); font-size:.56em; vertical-align:.2em; text-shadow:0 2px 8px #a88add55; }
+    .welcome-card { border-color:#c9d8f2; background:linear-gradient(112deg,#e5f5ff 0%,#f4f2ff 56%,#e9e2ff 100%); box-shadow:0 14px 36px #6251a211; }
+    .welcome-card::before { content:"✦"; position:absolute; top:18px; right:190px; color:#9275ce; font-size:37px; opacity:.48; transform:rotate(12deg); }
+    .welcome-card::after { content:"✧   ✦   ✧"; position:absolute; right:176px; bottom:20px; color:#d2a945; font-size:17px; letter-spacing:8px; opacity:.62; transform:rotate(-8deg); }
+    .welcome-copy h2 { color:#50447c; }
+    .welcome-kicker { color:#7960b4; }
+    .welcome-copy p { color:#697b9a; }
+    .card-item { border-radius:17px; background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--surface) 97%,#dcd3f4)); }
+    .card-item::before { content:""; position:absolute; z-index:2; top:0; left:14px; right:14px; height:3px; border-radius:0 0 5px 5px; background:linear-gradient(90deg,color-mix(in srgb,var(--rarity-color,#75b9df) 78%,#fff),var(--trixie-purple),#d8b34f); opacity:.78; pointer-events:none; }
+    .card-item:hover,.box-tile:hover { border-color:#aa95d6; box-shadow:0 10px 26px #6251a21c; }
+    .card-image { background:linear-gradient(145deg,#eff9ff,#f2edff); }
+    .card-rarity { box-shadow:0 2px 8px color-mix(in srgb,var(--rarity-color) 16%,transparent); }
+    .owned-mark { position:absolute; top:9px; left:9px; border:2px solid #fff; background:linear-gradient(140deg,#58acd8 0%,#7062bd 100%); color:#fff; box-shadow:0 0 0 3px #a997df55,0 3px 10px #35416a44; }
+    .owned-mark::after { content:"✦"; position:absolute; top:-7px; right:-7px; color:#f3cf70; font-size:12px; line-height:1; text-shadow:0 1px 3px #55436e; }
+    .box-tile { border-radius:17px; background:linear-gradient(155deg,var(--surface),color-mix(in srgb,var(--surface) 96%,#e3dcf6)); }
+    .box-logo { background:linear-gradient(145deg,#e9f6ff,#eee8fb); }
+    .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.pagination button { border-color:#d4d4ec; }
+    .soft-button:hover,.subtab:hover,.sort-direction:hover,.theme-toggle:hover,.community-toggle:hover,.pagination button:hover { border-color:#a58ad5; background:#f2edff; color:#5d4d91; }
+    .subtab.active { border-color:#b5a0e0; background:linear-gradient(180deg,#f8f3ff,#eae3fb); color:#5d4d91; }
+    .primary-button { border-color:#65569f; background:linear-gradient(135deg,#6f9fce,#705eae); box-shadow:0 4px 14px #65569f30; }
+    .primary-button:hover { border-color:#554682; background:linear-gradient(135deg,#5d8fbf,#5d4d91); }
+    .control:focus { border-color:#9c83d1; box-shadow:0 0 0 3px #9c83d126; }
+    select.control { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23745daf' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+    :root[data-theme="dark"] { --paper:#111522; --surface:#1b2030; --ink:#eef0fb; --muted:#a6acc6; --line:#34344d; --accent:#83c6ec; --accent-dark:#b5a0e0; --accent-soft:#29273d; --trixie-purple:#b39ae8; --trixie-deep:#c9baf0; --trixie-lilac:#302a45; --starlight:#f0d483; }
+    :root[data-theme="dark"] body { background:radial-gradient(ellipse at 8% 3%,#1a3041 0,transparent 34%),radial-gradient(ellipse at 95% 3%,#302747 0,transparent 30%),var(--paper); }
+    :root[data-theme="dark"] .welcome-card { border-color:#4b436c; background:linear-gradient(112deg,#1d3544 0%,#28253b 58%,#332846 100%); }
+    :root[data-theme="dark"] .welcome-copy h2 { color:#e5d9ff; }
+    :root[data-theme="dark"] .welcome-kicker,:root[data-theme="dark"] .welcome-copy p { color:#c2b7e6; }
+    :root[data-theme="dark"] .card-item,:root[data-theme="dark"] .box-tile { background:linear-gradient(160deg,#1d2636,#211f32); }
+    :root[data-theme="dark"] .card-image,:root[data-theme="dark"] .box-logo { background:linear-gradient(145deg,#202e3b,#2a263b); }
+    :root[data-theme="dark"] .owned-mark { border-color:#26283a; box-shadow:0 0 0 3px #b39ae855,0 3px 10px #0008; }
+    :root[data-theme="dark"] .soft-button:hover,:root[data-theme="dark"] .subtab:hover,:root[data-theme="dark"] .sort-direction:hover,:root[data-theme="dark"] .theme-toggle:hover,:root[data-theme="dark"] .community-toggle:hover,:root[data-theme="dark"] .pagination button:hover { border-color:#76659f; background:#302b46; color:#e4d8ff; }
+    :root[data-theme="dark"] .subtab.active { border-color:#76659f; background:linear-gradient(180deg,#352e4d,#29273d); color:#e4d8ff; }
+    @media(max-width:560px) { .welcome-card::before { right:128px; top:14px; font-size:27px; } .welcome-card::after { right:112px; bottom:15px; font-size:13px; letter-spacing:4px; } .page-heading h2::before { margin-right:7px; } }
+    body { background-image:radial-gradient(ellipse at 5% 8%,#e4f5ff 0,transparent 34%),radial-gradient(ellipse at 96% 2%,#efe9ff 0,transparent 29%),radial-gradient(circle at 14% 19%,#9073cf35 1px,transparent 2px),radial-gradient(circle at 76% 12%,#d4ad4b55 1px,transparent 2px),radial-gradient(circle at 88% 54%,#9073cf35 1px,transparent 2px),radial-gradient(circle at 5% 72%,#d4ad4b45 1px,transparent 2px),radial-gradient(circle at 94% 84%,#9073cf35 1px,transparent 2px),var(--paper); background-attachment:fixed; }
+    body::before { content:"✦"; position:fixed; z-index:0; inset:0; overflow:hidden; pointer-events:none; color:#8866c8; opacity:.13; font-size:20px; text-shadow:15vw 12vh #d1a840,29vw 41vh #8866c8,46vw 8vh #d1a840,63vw 73vh #8866c8,82vw 26vh #d1a840,95vw 61vh #8866c8,9vw 88vh #8866c8,37vw 92vh #d1a840; }
+    .shell { position:relative; z-index:1; }
+    .side-magic { position:fixed; z-index:0; inset:0; overflow:hidden; pointer-events:none; }
+    .side-trixie { position:absolute; bottom:0; width:clamp(112px,12vw,190px); height:clamp(145px,24vh,250px); object-fit:contain; object-position:center bottom; opacity:.48; filter:drop-shadow(0 8px 18px #57428320); }
+    .side-trixie-left { left:max(8px,calc((100vw - 1180px)/4 - 86px)); transform:scaleX(-1); }
+    .side-trixie-right { right:max(8px,calc((100vw - 1180px)/4 - 86px)); }
+    @media(max-width:1500px) { .side-magic { display:none; } }
+    :root[data-theme="dark"] body { background-image:radial-gradient(ellipse at 8% 3%,#1a3041 0,transparent 34%),radial-gradient(ellipse at 95% 3%,#302747 0,transparent 30%),radial-gradient(circle at 14% 19%,#c3a5f52b 1px,transparent 2px),radial-gradient(circle at 76% 12%,#f0d48340 1px,transparent 2px),radial-gradient(circle at 88% 54%,#c3a5f52b 1px,transparent 2px),radial-gradient(circle at 5% 72%,#f0d48338 1px,transparent 2px),radial-gradient(circle at 94% 84%,#c3a5f52b 1px,transparent 2px),var(--paper); }
+    :root[data-theme="dark"] body::before { color:#c3a5f5; opacity:.16; }
+    :root[data-theme="dark"] .side-trixie { opacity:.34; }
   </style>
 </head>
 <body>
+  <div class="side-magic" aria-hidden="true">
+    <img class="side-trixie side-trixie-left" src="assets/trixie-mini.png" alt="">
+    <img class="side-trixie side-trixie-right" src="assets/trixie-portrait.png" alt="">
+  </div>
   <div class="shell">
     <header>
       <div class="topline">
@@ -375,8 +433,7 @@
         </div>
       </div>
       <nav aria-label="Navegação principal">
-        <button class="tab active" data-page="precos">Cartas</button>
-        <button class="tab" data-page="boxes">Boxes</button>
+        <button class="tab active" data-page="boxes">Boxes</button>
         <button class="tab" data-page="checklist">Checklist</button>
         <button class="tab" data-page="loja">Loja</button>
         <button class="tab" data-page="autenticidade">Autenticidade</button>
@@ -387,9 +444,7 @@
     </header>
 
     <main>
-      <section class="page active" id="precos"><div class="welcome-editor-bar" id="welcomeEditorBar" hidden><button class="soft-button" type="button" data-act="welcome-edit">✏️ Editar banner</button><label class="soft-button">📷 Trocar imagem<input type="file" accept="image/*" data-welcome-image hidden></label><button class="soft-button" id="welcomeImageReset" type="button" data-act="welcome-image-reset" hidden>↺ Imagem original</button><label class="welcome-visibility"><input id="welcomeVisibility" type="checkbox" checked><span class="visibility-track" aria-hidden="true"></span><span>Exibir para visitantes</span></label><span class="welcome-hidden-note" id="welcomeHiddenNote" hidden>Oculto para visitantes; admins veem a prévia.</span></div><div class="welcome-card" id="welcomeCard"><div class="welcome-copy"><span class="welcome-kicker" id="welcomeKicker">✦ um cantinho mágico ✦</span><h2 id="welcomeTitle">Bem-vinda ao mundo das cartas!</h2><p id="welcomeDescription">Explore o catálogo, encontre suas favoritas e guarde cada descoberta.</p></div><img src="assets/trixie-portrait.png" alt="Trixie, a grande e poderosa, com sua capa mágica" class="welcome-trixie" id="welcomeImage"></div><div class="page-heading"><h2>Cartas</h2><p>Um toque no coração salva sua carta na lista de desejos.</p></div><div data-view="precos"></div></section>
-
-      <section class="page" id="boxes"><div class="page-heading"><h2>Boxes</h2></div>
+      <section class="page active" id="boxes"><div class="welcome-editor-bar" id="welcomeEditorBar" hidden><button class="soft-button" type="button" data-act="welcome-edit">✏️ Editar banner</button><label class="soft-button">📷 Trocar imagem<input type="file" accept="image/*" data-welcome-image hidden></label><button class="soft-button" id="welcomeImageReset" type="button" data-act="welcome-image-reset" hidden>↺ Imagem original</button><label class="welcome-visibility"><input id="welcomeVisibility" type="checkbox" checked><span class="visibility-track" aria-hidden="true"></span><span>Exibir para visitantes</span></label><span class="welcome-hidden-note" id="welcomeHiddenNote" hidden>Oculto para visitantes; admins veem a prévia.</span></div><div class="welcome-card" id="welcomeCard"><div class="welcome-copy"><span class="welcome-kicker" id="welcomeKicker">✦ um cantinho mágico ✦</span><h2 id="welcomeTitle">Bem-vinda ao mundo das cartas!</h2><p id="welcomeDescription">Explore o catálogo, encontre suas favoritas e guarde cada descoberta.</p></div><img src="assets/trixie-portrait.png" alt="Trixie, a grande e poderosa, com sua capa mágica" class="welcome-trixie" id="welcomeImage"></div><div class="page-heading"><h2>Boxes</h2></div>
         <div id="boxList"></div>
         <div id="boxDetail" hidden>
           <button class="soft-button" id="boxBack" style="padding:9px 14px;font-size:13px">← Todas as boxes</button>
@@ -455,6 +510,6 @@
       update();button.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('lixie-theme',dark?'dark':'light')}catch{}update()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-moon-fx03-1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-catalog-init-fix1"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-boxes-first-stars1"></script>
 </body>
 </html>

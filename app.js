@@ -26,6 +26,11 @@ for(const l of RAW.split('\n').map(x=>x.trim())){
   else if(p[0]=='I')add(p[1],p[2],p.slice(3).join('|'));
 }
 const all=[...cards.values()];
+const CARD_CHARACTER_NAMES={
+  'QY03-N-019L1':'Applejack & Fluttershy — Peaks of Peril, S.08, Ep.23',
+  'QY03-◇N-019L1':'Applejack & Fluttershy — Peaks of Peril, S.08, Ep.23',
+  'QY06-N-001L1':'Mane Six — Travel-map scene card 01'
+};
 const MESES={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
 const dateKey=s=>{s=String(s||'');const y=+(/(\d{4})/.exec(s)||[])[1]||9999,m=MESES[((/[A-Za-z]+/.exec(s)||[''])[0]).toLowerCase()]||(/\d{4}\s*-\s*\d{4}/.test(s)?1:12),d=+(/\b(\d{1,2}),/.exec(s)||[])[1]||0;return y*400+m*32+d};
 all.forEach(c=>{c.o=c.n;c.d=Math.min(...c.boxes.map(b=>dateKey(meta[b]?.date)));c.bi=Math.min(...c.boxes.map(b=>boxes.indexOf(b)))});
@@ -66,7 +71,7 @@ function updateWelcome(){
 }
 
 /* telas de cartas: Preços, Checklist e Lista de Desejos */
-const views=['precos','checklist','desejos','boxcards'];
+const views=['checklist','desejos','boxcards'];
 function setup(v){
   const f=S.f[v]={q:'',box:'',r:'',st:'',n:60,by:'rar',dir:'asc'}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
@@ -139,7 +144,7 @@ function setCardPrice(code,value){
 }
 function setCardImage(code,src){
   document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
-    const view=card.closest('[data-view]')?.dataset.view||'precos',key=`${view}:${id(code)}`,im=new Image();S.imageEls[key]=im;
+    const view=card.closest('[data-view]')?.dataset.view||'boxcards',key=`${view}:${id(code)}`,im=new Image();S.imageEls[key]=im;
     im.onload=()=>{if(S.imageEls[key]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item`)].find(item=>item.dataset.code===code),old=current?.querySelector('.card-image img');if(current)old?old.replaceWith(im):current.querySelector('.card-image').append(im)};
     im.src=src;
   });
@@ -153,7 +158,7 @@ function setOwnedUI(code,count){
 
 /* imagens: mesmo esquema do site pessoal (reduz, salva no Firestore, carrega só na tela) */
 const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
-  const code=e.target.dataset.code,k=id(code),view=e.target.closest('[data-view]')?.dataset.view||'precos',imageKey=`${view}:${k}`;
+  const code=e.target.dataset.code,k=id(code),view=e.target.closest('[data-view]')?.dataset.view||'boxcards',imageKey=`${view}:${k}`;
   const attach=im=>{if(S.imageEls[imageKey]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item`)].find(card=>card.dataset.code===code);if(current&&!current.querySelector('.card-image img'))current.querySelector('.card-image').append(im)};
   if(S.imageEls[imageKey]){const im=S.imageEls[imageKey];if(im.complete&&im.naturalWidth)attach(im);return}
   const im=new Image();S.imageEls[imageKey]=im;
@@ -581,7 +586,7 @@ if(FIREBASE.apiKey){
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
   F.onSnapshot(F.collection(db,'coracoes'),s=>{s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})});F.onSnapshot(F.collection(db,'precos'),s=>{s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
-  F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
+  F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>{const saved=S.names[nk(c.code)]??c.o,fix=CARD_CHARACTER_NAMES[c.code];c.n=fix&&(/Peaks of Peril, S\.08, Ep\.23/i.test(saved)||/travel-map scene card 01/i.test(saved))?fix:saved});redraw()});
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()});
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
   A.onAuthStateChanged(auth,async x=>{
