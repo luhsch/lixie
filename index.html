@@ -545,6 +545,21 @@
     .tab.active { color:var(--button-main); border-bottom-color:var(--button-main); background:transparent; }
     .tab:hover { color:var(--button-main); }
     .theme-icon,.pagination button,.question-row button,.meta-more { color:var(--button-main); }
+    .tab.active::after { content:""; display:inline-block; width:16px; height:16px; margin-left:7px; vertical-align:-4px; background:var(--cutie-pattern) center / contain no-repeat; }
+    .page-heading h2::before { content:""; display:inline-block; width:25px; height:25px; margin-right:10px; vertical-align:-3px; background:var(--cutie-pattern) center / contain no-repeat; box-shadow:none; text-shadow:none; }
+    .welcome-card::before,.welcome-card::after,.question-compose-card::after,.owned-mark::after {
+      content:""; background:var(--cutie-pattern) center / contain no-repeat; color:transparent; text-shadow:none; transform:none; opacity:.82;
+    }
+    .welcome-card::before { width:30px; height:30px; }
+    .welcome-card::after { width:36px; height:36px; letter-spacing:0; }
+    .question-compose-card::after { width:23px; height:23px; }
+    .owned-mark::after { width:12px; height:12px; }
+    .empty-icon { font-size:0; }
+    .empty-icon::before { content:""; display:block; width:25px; height:25px; background:var(--cutie-pattern) center / contain no-repeat; }
+    .side-trixie { width:clamp(132px,14vw,220px); height:clamp(165px,28vh,285px); }
+    @media (min-width:1280px) and (max-width:1500px) {
+      .side-trixie { width:clamp(96px,calc((100vw - 1180px)/2 - 8px),210px); height:clamp(135px,27vh,240px); }
+    }
   </style>
 </head>
 <body>
