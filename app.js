@@ -28,7 +28,7 @@ const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 U
 const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
-const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{},txt:{},boxes:{},names:{}};
+const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{},txt:{},boxes:{},names:{}};
 let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
 const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
@@ -42,7 +42,7 @@ function setup(v){
   const f=S.f[v]={q:'',box:'',r:'',st:'',n:60,by:'rar',dir:'asc'}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
   el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
-  <div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button></div>`;
+  <div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button><span class="page-count"></span></div>`;
   el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
     if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
     draw(v)};
@@ -72,10 +72,13 @@ function draw(v){
     return `<article class="card-item" data-code="${code}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
     <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-label="Lista de desejos">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
-    <div class="card-meta"><span class="meta-pill" title="${esc(c.boxes.join(', '))}">${c.boxes.length>1?`Em ${c.boxes.length} boxes`:esc(c.boxes[0])}</span></div>
+    <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(c.boxes[0])}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
     :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button><br><small>♥ ${S.hearts[id(c.code)]||0}</small></p>`}</div></article>`}).join('');
-  el.querySelector('.pagination').hidden=L.length<=f.n;
+  {const shown=Math.min(f.n,L.length),rest=L.length-shown,pg=el.querySelector('.pagination');
+    pg.hidden=!L.length;
+    const btn=pg.querySelector('button');btn.hidden=rest<=0;btn.textContent=`Carregar mais (faltam ${rest} ${rest==1?'carta':'cartas'})`;
+    pg.querySelector('.page-count').textContent=rest>0?`Mostrando ${shown} de ${L.length}`:`Todas as ${L.length} ${L.length==1?'carta carregada':'cartas carregadas'}`}
   grid.querySelectorAll('.card-item').forEach(a=>io.observe(a));
 }
 const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
@@ -163,6 +166,8 @@ document.addEventListener('click',async e=>{
   if(['grupoedit','rodapeedit','tabsedit'].includes(act))return miscAct(b,act);
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
+    if(act=='boxes'){const l=b.nextElementSibling,open=l.hidden,n=cards.get(code).boxes.length;l.hidden=!open;open?S.ob.add(code):S.ob.delete(code);
+      b.setAttribute('aria-expanded',open);b.textContent=`Em ${n} boxes ${open?'▴':'▾'}`;return}
     if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
       else{const im=b.querySelector('img');if(im){$('#zoom img').src=im.src;$('#zoom').showModal()}}return}
     if(act=='price'){if(!S.admin||!S.edit)return;const c=cards.get(code),cur=price(c),t=prompt('Preço (R$) — deixe vazio para remover o preço',cur==null?'':String(cur).replace('.',','));if(t===null)return;
