@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{db}/documents {
+  function logado() { return request.auth != null; }
+  function eu(u) { return logado() && request.auth.uid == u; }
+  function admin() { return logado() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+  function meuNome() { return request.auth.token.email.split('@')[0]; }
+
+  match /admins/{u} { allow get: if eu(u); }
+  match /usuarios/{u} {
+   allow read: if eu(u) || admin() || resource.data.loja == true;
+   allow create: if eu(u) && request.resource.data.loja == false && request.resource.data.nome == meuNome();
+   allow update: if admin();
+   match /desejos/{c} {
+    allow read: if eu(u);
+    allow create: if eu(u) && total(c) == antes(c) + 1;
+    allow delete: if eu(u) && total(c) == antes(c) - 1;
+   }
+  }
+  function antes(c) { return exists(/databases/$(db)/documents/coracoes/$(c)) ? get(/databases/$(db)/documents/coracoes/$(c)).data.n : 0; }
+  function total(c) { return getAfter(/databases/$(db)/documents/coracoes/$(c)).data.n; }
+  function curtiu(c) { return exists(/databases/$(db)/documents/usuarios/$(request.auth.uid)/desejos/$(c)); }
+  function vaiCurtir(c) { return existsAfter(/databases/$(db)/documents/usuarios/$(request.auth.uid)/desejos/$(c)); }
+
+  match /coracoes/{c} {
+   allow read: if true;
+   allow create: if logado() && request.resource.data.n == 1 && !curtiu(c) && vaiCurtir(c);
+   allow update: if logado() && (
+     (request.resource.data.n == resource.data.n + 1 && !curtiu(c) && vaiCurtir(c)) ||
+     (request.resource.data.n == resource.data.n - 1 && curtiu(c) && !vaiCurtir(c)));
+  }
+  match /colecoes/{u} { allow read, write: if eu(u); }
+  match /precos/{c} { allow read: if true; allow write: if admin(); }
+  match /imagens/{c} { allow read: if true; allow write: if admin(); }
+  match /meta/{d} { allow read: if true; allow write: if admin(); }
+
+  function minha() { return request.resource.data.uid == request.auth.uid && request.resource.data.nome is string
+    && request.resource.data.nome.size() <= 40 && request.resource.data.adm == admin() && request.resource.data.texto is string && request.resource.data.texto.size() <= 1500 && request.resource.data.t == request.time; }
+  match /limites/{u} {
+   allow create: if eu(u) && request.resource.data.t == request.time;
+   allow update: if eu(u) && request.resource.data.t == request.time && request.time > resource.data.t + duration.value(1, 'h');
+  }
+  match /perguntas/{p} {
+   allow read: if logado();
+   allow create: if logado() && minha() && getAfter(/databases/$(db)/documents/limites/$(request.auth.uid)).data.t == request.time;
+   allow delete: if admin();
+   match /respostas/{r} { allow read: if logado(); allow create: if logado() && minha(); allow delete: if admin(); }
+  }
+ }
+}

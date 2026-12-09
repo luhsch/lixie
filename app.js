@@ -1,0 +1,158 @@
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000)};
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'');
+const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const id=c=>encodeURIComponent(c);
+
+/* catálogo sem duplicadas: uma carta por código, com todas as boxes */
+const cards=new Map(), boxes=[];let box;
+for(const l of RAW.split('\n').map(x=>x.trim())){
+  const p=l.split('|');
+  const add=(r,code,n)=>{n=n.trim().replace(/^\$(\d+)$/,(m,i)=>PONY_TOKENS[i]||m);
+    const k=cards.get(code)||{code,r,n,boxes:[]};if(!k.boxes.includes(box))k.boxes.push(box);cards.set(code,k)};
+  if(p[0]=='@SET')boxes.push(box=p[1]);
+  else if(p[0]=='B')p.slice(6).join('|').split(';').forEach((n,i)=>add(p[1],p[2]+String((+p[3]||1)+i).padStart(+p[4]||0,'0')+(p[5]||''),n));
+  else if(p[0]=='I')add(p[1],p[2],p.slice(3).join('|'));
+}
+const all=[...cards.values()], rars=[...new Set(all.map(c=>c.r))].sort();
+const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{}};
+let F,A,db,auth;
+
+const price=c=>S.prices[id(c.code)]?.p??PRICE_SELL_DEFAULTS_BRL[c.r.replace(/^[?◇]/,'')]??PRICE_SELL_DEFAULTS_BRL.OTHER;
+const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{const m=e.regex.exec(c.n);if(m&&m.index<pos){pos=m.index;best=i}});return best};
+const trend=c=>{const x=S.prices[id(c.code)];return !x||x.p==x.ant?['flat','—','Estável']:x.p>x.ant?['up','↑','Subindo']:['down','↓','Descendo']};
+
+/* telas de cartas: Preços, Checklist e Lista de Desejos */
+const views=['precos','checklist','desejos'];
+function setup(v){
+  const f=S.f[v]={q:'',box:'',r:'',sort:'',st:'',n:60}, el=$(`[data-view=${v}]`);
+  const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
+  const sorts=[['char','Personagem'],...(v=='checklist'?[['qty','Quantidade']]:[['hi','Maior preço'],['lo','Menor preço'],['love','Mais corações']])];
+  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}${sel('r','Raridades',rars.map(r=>[r,r]))}${sel('sort','Ordem da box',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
+  <div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button></div>`;
+  el.oninput=e=>{const k=e.target.dataset.k;if(k){f[k]=e.target.value;f.n=60;draw(v)}};
+  el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
+}
+function draw(v){
+  const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
+  el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar'}</button><label class="subtab">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>`:'';
+  if(v!='precos'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
+  const terms=norm(f.q).split(' ').filter(Boolean);
+  let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
+    return (v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
+    &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
+  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),hi:(a,b)=>price(b)-price(a),lo:(a,b)=>price(a)-price(b),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort];
+  if(by)L.sort(by);
+  el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
+  grid.innerHTML=L.slice(0,f.n).map(c=>{const [cls,ar,tx]=trend(c), q=S.own[c.code]||0, code=esc(c.code);
+    return `<article class="card-item" data-code="${code}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
+    <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-label="Lista de desejos">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
+    <p class="card-name">${esc(c.n)}</p><p class="card-code">${code}</p>
+    <div class="card-meta"><span class="meta-pill" title="${esc(c.boxes.join(', '))}">${c.boxes.length>1?`Em ${c.boxes.length} boxes`:esc(c.boxes[0])}</span></div>
+    ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
+    :`<p class="card-price"><button data-act="price">${money(price(c))}</button> <span class="${cls}" title="${tx}">${ar}</span><br><small>♥ ${S.hearts[id(c.code)]||0}${S.prices[id(c.code)]?'':' · estimado'}</small></p>`}</div></article>`}).join('');
+  el.querySelector('.pagination').hidden=L.length<=f.n;
+  grid.querySelectorAll('.card-item').forEach(a=>io.observe(a));
+}
+const redraw=()=>views.forEach(draw);
+
+/* imagens: mesmo esquema do site pessoal (reduz, salva no Firestore, carrega só na tela) */
+const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
+  const code=e.target.dataset.code, k=id(code);
+  if(S.fotos[k]&&!S.cache[k])S.cache[k]=(await F.getDoc(F.doc(db,'imagens',k))).data()?.img;
+  const im=new Image();im.onload=()=>{im.classList.toggle('land',im.width>im.height);e.target.querySelector('.card-image').append(im)};
+  im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'400px'});
+async function shrink(file){const im=await createImageBitmap(file),c=document.createElement('canvas');c.width=Math.min(420,im.width);c.height=Math.round(im.height*c.width/im.width);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
+async function upload(files,forced){
+  const key=s=>s.toUpperCase().replace(/[^A-Z0-9◇?]/g,''), map=new Map(all.map(c=>[key(c.code),c.code]));let ok=0;const bad=[];
+  for(const f of files){const code=forced||map.get(key(f.name.replace(/\.[^.]+$/,'')));
+    try{if(!code)throw 0;const k=id(code),img=await shrink(f),t=Date.now(),b=F.writeBatch(db);
+      b.set(F.doc(db,'imagens',k),{img});b.set(F.doc(db,'meta','fotos'),{[k]:t},{merge:true});await b.commit();S.cache[k]=img;S.fotos[k]=t;toast(`Enviando ${++ok}/${files.length}`)}
+    catch(e){bad.push(f.name)}}
+  redraw();toast(`${ok} salvas`+(bad.length?` · falharam: ${bad.slice(0,3).join(', ')}`:''));
+}
+document.addEventListener('change',e=>{if(e.target.matches('[data-bulk]'))upload([...e.target.files])});
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
+  if(act=='edit'){S.edit=!S.edit;return redraw()}
+  const code=b.closest('.card-item').dataset.code, k=id(code);
+  try{
+    if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
+      else{const im=b.querySelector('img');if(im){$('#zoom img').src=im.src;$('#zoom').showModal()}}return}
+    if(act=='price'){if(!S.admin||!S.edit)return;const c=cards.get(code),v=parseFloat(prompt('Novo preço (R$)',price(c))?.replace(',','.'));
+      if(v>=0){S.prices[k]={p:v,ant:price(c)};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);redraw()}return}
+    if(!S.user)return toast('Ainda conectando…');
+    if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
+      on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
+      on?S.wish.add(code):S.wish.delete(code);return redraw()}
+    const q=Math.max(0,(S.own[code]||0)+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];draw('checklist');
+    await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q:S.own});
+  }catch(err){console.error(err);b.disabled=false;toast('Não foi possível salvar.')}
+});
+
+/* conta */
+function account(first=false){
+  const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';
+  if(!db){el.innerHTML='<p>Configure o Firebase em config.js para ativar as contas.</p>';return}
+  if(logged){el.innerHTML=`<div class="account-card"><h3>${esc(S.user.nome)}</h3><button class="soft-button" id="out">Sair</button><div id="users"></div></div>`;$('#out').onclick=()=>A.signOut(auth);if(S.admin)users();return}
+  el.innerHTML=`<form class="account-card"><p>A conta é opcional.</p><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}
+  <button class="primary-button">${first?'Criar conta':'Entrar'}</button> <button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
+  if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
+    b.innerHTML='<p>Chame um admin no Discord e informe o seu usuário.</p>'+(L.map(x=>`<p>${x.id?`<a href="https://discord.com/users/${esc(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>`:esc(x.nome)}</p>`).join('')||'<p>Contato ainda não cadastrado.</p>')};
+  el.querySelector('.soft-button').onclick=()=>account(!first);
+  el.querySelector('form').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),u=d.u.trim().toLowerCase(),mail=u+'@lixie.local';
+    if(!/^[a-z0-9_]{3,20}$/.test(u))return toast('Usuário: 3 a 20 letras, números ou _');
+    if(first&&d.p!=d.p2)return toast('As senhas não são iguais');
+    try{
+      if(first&&auth.currentUser?.isAnonymous){await A.linkWithCredential(auth.currentUser,A.EmailAuthProvider.credential(mail,d.p));await auth.currentUser.getIdToken(true);location.reload()}
+      else await(first?A.createUserWithEmailAndPassword:A.signInWithEmailAndPassword)(auth,mail,d.p)}
+    catch(x){toast(x.code=='auth/email-already-in-use'?'Esse usuário já existe':'Usuário ou senha incorretos, ou sem conexão')}};
+}
+async function users(){
+  const s=await F.getDocs(F.collection(db,'usuarios'));
+  $('#users').innerHTML='<h3>Quem vai para a Loja</h3>'+s.docs.map(d=>`<p><label><input type="checkbox" value="${d.id}" ${d.data().loja?'checked':''}> ${esc(d.data().nome)}</label></p>`).join('');
+  $('#users').onchange=async e=>{await F.updateDoc(F.doc(db,'usuarios',e.target.value),{loja:e.target.checked});sellers()};
+}
+async function sellers(){const s=await F.getDocs(F.query(F.collection(db,'usuarios'),F.where('loja','==',true)));
+  $('#sellers').innerHTML=s.docs.map(d=>`<div class="seller-card">${esc(d.data().nome)}</div>`).join('')}
+
+/* perguntas: 1 por hora (conferido pelas regras); respostas sem limite */
+async function qa(){
+  const el=$('#qa');if(!S.user){el.innerHTML='<p>Conectando…</p>';return}
+  const s=await F.getDocs(F.query(F.collection(db,'perguntas'),F.orderBy('t','desc'),F.limit(50)));
+  el.innerHTML=(S.user.anon?`<input class="control" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:'')+`<form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Sua pergunta (uma por hora)"></textarea><button class="primary-button">Perguntar</button></form>`
+    +s.docs.map(d=>`<div class="question-row"><h4>${esc(d.data().nome)}${d.data().adm?' · admin':''}</h4><p>${esc(d.data().texto)}</p><button data-q="${d.id}">Ver respostas / responder</button><div></div></div>`).join('');
+  if($('#qnome'))$('#qnome').oninput=e=>S.nome=e.target.value;
+  const msg=texto=>({texto,adm:S.admin,nome:S.user.anon?(S.nome?.trim()||'Anônimo'):S.user.nome,uid:S.user.uid,t:F.serverTimestamp()});
+  $('#ask').onsubmit=async e=>{e.preventDefault();const w=F.writeBatch(db);w.set(F.doc(F.collection(db,'perguntas')),msg(e.target[0].value.trim()));w.set(F.doc(db,'limites',S.user.uid),{t:F.serverTimestamp()});
+    try{await w.commit();qa()}catch{toast('Você já perguntou na última hora.')}};
+  el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async function open(){const col=F.collection(db,'perguntas',b.dataset.q,'respostas'),r=await F.getDocs(F.query(col,F.orderBy('t')));
+    const box=b.nextElementSibling;box.innerHTML=r.docs.map(d=>`<div class="thread-entry"><b>${esc(d.data().nome)}${d.data().adm?' · admin':''}</b>: ${esc(d.data().texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Responder"></form>';
+    box.querySelector('form').onsubmit=async e=>{e.preventDefault();await F.addDoc(col,msg(e.target[0].value.trim()));open()}});
+}
+
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==p));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));if(p=='perguntas'&&db)qa()}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.page));
+$('#communityToggle').onclick=()=>$('#communityMenu').hidden=!$('#communityMenu').hidden;
+views.forEach(setup);redraw();account();
+
+if(FIREBASE.apiKey){
+  const u='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+  const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
+  F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
+  const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
+  col('coracoes',(k,d)=>S.hearts[k]=d.n);col('precos',(k,d)=>S.prices[k]=d);
+  S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();sellers();
+  A.onAuthStateChanged(auth,async x=>{
+    S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
+    if(!x){account();redraw();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
+    {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);S.user={uid:x.uid,nome,anon};
+      if(!anon){if(!(await F.getDoc(ref)).exists())await F.setDoc(ref,{nome,loja:false});
+        S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
+      S.own=(await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{};
+      (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(d.data().code))}
+    account();redraw();qa();
+  });
+}

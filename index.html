@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f3">
+  <title>Lixie — My Little Pony Kayou</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f6f3;
+      --surface: #fff;
+      --ink: #292a2d;
+      --muted: #77787c;
+      --line: #e8e6e1;
+      --accent: #757b70;
+      --accent-dark: #596050;
+      --accent-soft: #edf0e9;
+      --radius: 18px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    header { padding: 28px 0 0; }
+    .topline { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #dfe1d9; border-radius: 14px; background: var(--accent-soft); color: var(--accent-dark); font-size: 21px; }
+    .brand-copy { min-width: 0; }
+    .eyebrow { margin: 0 0 3px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { overflow: hidden; margin: 0; font-size: clamp(20px, 3vw, 26px); letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
+    .top-note { color: var(--muted); font-size: 13px; }
+    .community { position: relative; }
+    .community-toggle { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); cursor: pointer; font-size: 13px; font-weight: 650; }
+    .community-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 4; display: grid; min-width: 170px; gap: 4px; padding: 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: 0 12px 35px #00000012; }
+    .community-menu[hidden] { display: none; }
+    .community-link { padding: 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; font-size: 13px; }
+    .community-link:hover { background: var(--paper); }
+    nav { display: flex; gap: 5px; overflow-x: auto; padding: 0 0 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+    nav::-webkit-scrollbar { display: none; }
+    .tab { flex: 0 0 auto; padding: 14px 17px 13px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 650; }
+    .tab:hover, .tab.active { color: var(--ink); }
+    .tab.active { border-bottom-color: var(--accent-dark); }
+    main { min-height: calc(100vh - 180px); padding: 34px 0 70px; }
+    .page { display: none; animation: appear .18s ease-out; }
+    .page.active { display: block; }
+    @keyframes appear { from { opacity: .4; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+    .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 24px; }
+    .page-heading h2 { margin: 0; font-size: clamp(25px, 4vw, 34px); letter-spacing: -.045em; }
+    .page-heading p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+    .subnav { display: flex; gap: 8px; margin: -3px 0 18px; }
+    .subtab, .soft-button { border: 1px solid var(--line); border-radius: 11px; background: var(--surface); cursor: pointer; }
+    .subtab { padding: 9px 14px; color: var(--muted); font-size: 13px; font-weight: 650; }
+    .subtab.active { border-color: #d8ddd2; background: var(--accent-soft); color: var(--accent-dark); }
+    .catalog-link { display: inline-flex; align-items: center; padding: 10px 13px; color: var(--ink); text-decoration: none; font-size: 12px; font-weight: 650; white-space: nowrap; }
+    .toolbar { display: grid; grid-template-columns: minmax(190px, 1.7fr) repeat(3, minmax(130px, 1fr)) auto; gap: 10px; margin-bottom: 14px; }
+    .field { min-width: 0; }
+    .field label { display: block; margin: 0 0 6px 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+    .input-wrap { position: relative; }
+    .input-wrap span { position: absolute; top: 50%; left: 13px; color: #8b8c8d; transform: translateY(-50%); }
+    .control { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; outline: 0; background: var(--surface); color: var(--ink); font-size: 13px; }
+    .input-wrap .control { padding-left: 37px; }
+    .control:focus { border-color: #a9b09f; box-shadow: 0 0 0 3px #757b7018; }
+    .sort-direction { align-self: end; height: 44px; padding: 0 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); cursor: pointer; font-size: 13px; white-space: nowrap; }
+    .results-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 14px 0 18px; color: var(--muted); font-size: 12px; }
+    .results-bar strong { color: var(--ink); font-weight: 650; }
+    .empty-state { min-height: 290px; display: grid; place-items: center; padding: 38px 20px; border: 1px dashed #dcdad4; border-radius: var(--radius); background: #fbfaf8; text-align: center; }
+    .empty-inner { max-width: 400px; }
+    .empty-icon { width: 52px; height: 52px; display: grid; place-items: center; margin: 0 auto 14px; border-radius: 17px; background: var(--accent-soft); color: var(--accent-dark); font-size: 22px; }
+    .empty-state h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -.02em; }
+    .empty-state p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .empty-state .soft-button { margin-top: 18px; padding: 10px 14px; font-size: 12px; font-weight: 650; }
+    .seller-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .seller-card { padding: 19px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+    .seller-avatar { width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 13px; border-radius: 14px; background: #f0efec; color: #62635e; font-weight: 700; }
+    .seller-card h3 { margin: 0 0 5px; font-size: 15px; }
+    .seller-meta { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
+    .seller-tag { display: inline-block; margin-top: 12px; padding: 5px 8px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-dark); font-size: 11px; font-weight: 650; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 12px; }
+    .card-item { overflow: hidden; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+    .card-image { width: 100%; aspect-ratio: 1.45; object-fit: contain; background: #f1f0ed; }
+    .card-image-empty { display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+    .card-body { padding: 14px; }
+    .card-top { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+    .card-rarity { padding: 4px 7px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-dark); font-size: 10px; font-weight: 750; white-space: nowrap; }
+    .heart { width: 30px; height: 30px; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: #888; cursor: pointer; font-size: 16px; }
+    .heart.active { color: #a35353; }
+    .card-name { margin: 8px 0 3px; font-size: 14px; font-weight: 700; }
+    .card-code { margin: 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+    .meta-pill { padding: 5px 7px; border-radius: 6px; background: #f4f3f0; color: #68696a; font-size: 10px; }
+    .card-price { margin: 12px 0 0; font-size: 14px; font-weight: 750; }
+    .card-price small { color: var(--muted); font-size: 10px; font-weight: 450; }
+    .quantity { display: flex; align-items: center; gap: 9px; margin-top: 12px; }
+    .quantity button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: white; cursor: pointer; }
+    .quantity span { min-width: 20px; text-align: center; font-size: 13px; font-weight: 700; }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 22px 0; }
+    .pagination button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: white; cursor: pointer; font-size: 12px; }
+    .pagination button:disabled { opacity: .4; cursor: default; }
+    .page-count { color: var(--muted); font-size: 12px; }
+    .tutorial-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+    .guide-card { padding: 19px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+    .guide-card .step { color: var(--accent-dark); font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .guide-card h3 { margin: 8px 0; font-size: 15px; }
+    .guide-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .notice { margin-top: 14px; padding: 13px 15px; border: 1px solid #e7e1cf; border-radius: 11px; background: #faf8f1; color: #625d4f; font-size: 12px; line-height: 1.6; }
+    .question-layout { display: grid; grid-template-columns: minmax(260px, .8fr) minmax(0, 1.5fr); align-items: start; gap: 16px; }
+    .question-form, .question-list { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+    .question-form h3, .question-list h3 { margin: 0 0 13px; font-size: 16px; }
+    .question-form .control { margin-bottom: 10px; }
+    .question-form textarea.control { height: auto; min-height: 115px; padding: 12px; resize: vertical; }
+    .question-form .primary-button:disabled { opacity: .5; cursor: not-allowed; }
+    .question-help { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .question-row { padding: 14px 0; border-top: 1px solid var(--line); }
+    .question-row:first-of-type { border-top: 0; }
+    .question-row h4 { margin: 0 0 5px; font-size: 14px; }
+    .question-row p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .question-row button { margin-top: 9px; padding: 0; border: 0; background: transparent; color: var(--accent-dark); cursor: pointer; font-size: 12px; font-weight: 700; }
+    .thread-entry { margin-top: 8px; padding: 10px 12px; border-radius: 9px; background: #f7f6f3; font-size: 12px; line-height: 1.55; }
+    .thread-entry.admin { background: var(--accent-soft); }
+    .cooldown { margin: 0 0 10px; color: var(--accent-dark); font-size: 12px; font-weight: 650; }
+    .disabled-note { margin: 10px 0 0; padding: 10px; border-radius: 8px; background: #f5f4f1; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .admin-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 16px; }
+    .admin-tool { padding-top: 15px; border-top: 1px solid var(--line); }
+    .admin-tool h4 { margin: 0 0 10px; font-size: 14px; }
+    .admin-tool .control { margin-bottom: 9px; }
+    .admin-status { min-height: 18px; margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .account-card { max-width: 520px; padding: 26px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .account-card h3 { margin: 0 0 8px; font-size: 18px; }
+    .account-card p { color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .primary-button { padding: 11px 16px; border: 0; border-radius: 10px; background: var(--accent-dark); color: white; cursor: pointer; font-size: 13px; font-weight: 650; }
+    .primary-button:hover { background: #495041; }
+    .account-hint { margin-top: 13px; color: var(--muted); font-size: 12px; }
+    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 5; max-width: calc(100% - 40px); padding: 13px 17px; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 8px 30px #00000012; font-size: 13px; opacity: 0; pointer-events: none; transform: translateY(8px); transition: .2s; }
+    .toast.show { opacity: 1; transform: none; }
+    footer { padding: 20px 0 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    @media (max-width: 800px) { .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .field.search { grid-column: 1 / -1; } .sort-direction { width: max-content; } }
+    @media (max-width: 560px) { .shell { width: min(100% - 28px, 1180px); } header { padding-top: 18px; } .top-note { display: none; } nav { margin: 0 -14px; padding: 0 8px; } .tab { padding: 13px 12px; font-size: 13px; } main { padding-top: 26px; } .page-heading { align-items: start; flex-direction: column; gap: 7px; } .toolbar { gap: 9px; } .control { font-size: 12px; } .results-bar { align-items: start; flex-direction: column; gap: 4px; } .admin-tools { grid-template-columns: 1fr; } }
+  .card-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.card-image{position:relative;aspect-ratio:5/7;display:grid;place-items:center;overflow:hidden;background:#f1f0ed;font-size:11px;color:var(--muted);cursor:pointer}.card-image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.card-image img.land{inset:auto;top:50%;left:50%;width:140%;height:71.43%;transform:translate(-50%,-50%) rotate(90deg)}.up{color:#b94a4a}.down{color:#3d8256}.flat{color:#888}.chips{display:flex;gap:8px;flex-wrap:wrap}.card-price button{border:0;background:none;padding:0;font:inherit}dialog{border:0;padding:0;background:none}dialog img{max-width:90vw;max-height:85vh}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="topline">
+        <div class="brand">
+          <div class="mark" aria-hidden="true">✦</div>
+          <div class="brand-copy"><p class="eyebrow">My Little Pony · Kayou</p><h1>Lixie</h1></div>
+        </div>
+        <div class="community">
+          <button class="community-toggle" id="communityToggle" aria-expanded="false" aria-controls="communityMenu">Comunidade <span aria-hidden="true">⌄</span></button>
+          <div class="community-menu" id="communityMenu" hidden>
+            <button class="community-link" data-community="Discord">Discord</button>
+            <button class="community-link" data-community="WhatsApp">WhatsApp</button>
+          </div>
+        </div>
+      </div>
+      <nav aria-label="Navegação principal">
+        <button class="tab active" data-page="precos">Preços</button>
+        <button class="tab" data-page="checklist">Checklist</button>
+        <button class="tab" data-page="loja">Loja</button>
+        <button class="tab" data-page="autenticidade">Autenticidade</button>
+        <button class="tab" data-page="desejos">Lista de Desejos</button>
+        <button class="tab" data-page="perguntas">Perguntas</button>
+        <button class="tab" data-page="conta" id="accountTab">Entrar</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="page active" id="precos"><div class="page-heading"><h2>Preços</h2></div><div data-view="precos"></div></section>
+
+      <section class="page" id="checklist"><div class="page-heading"><h2>Checklist</h2></div><div data-view="checklist"></div></section>
+
+      <section class="page" id="loja"><div class="page-heading"><h2>Loja</h2></div><p>Em breve. Vendedores aprovados:</p><div class="seller-grid" id="sellers"></div></section>
+
+      <section class="page" id="autenticidade">
+        <div class="page-heading"><div><h2>Autenticidade</h2><p>Um guia inicial para observar sinais de uma carta ou box suspeita.</p></div></div>
+        <div class="tutorial-grid">
+          <article class="guide-card"><span class="step">01 · Origem</span><h3>Confira o vendedor</h3><p>Veja avaliações, histórico, fotos próprias e se a pessoa aceita mostrar a embalagem e os detalhes da carta. Desconfie de urgência para pagar fora da plataforma.</p></article>
+          <article class="guide-card"><span class="step">02 · Box lacrada</span><h3>Observe a embalagem</h3><p>Compare impressão, cores, selos, textos e acabamento com fotos de uma caixa confirmada da mesma edição. Lacre torto, refeito ou com marcas pode merecer uma checagem extra.</p></article>
+          <article class="guide-card"><span class="step">03 · Carta</span><h3>Compare frente e verso</h3><p>Confira código, raridade, alinhamento, nitidez, cores, corte e textura. Use imagens de referência da mesma edição; diferenças de impressão também podem ocorrer entre lotes.</p></article>
+          <article class="guide-card"><span class="step">04 · Prova</span><h3>Peça fotos detalhadas</h3><p>Peça imagens nítidas em luz natural, dos cantos, bordas, verso e código. Para uma box, solicite fotos de vários lados e do lacre, com um papel mostrando a data.</p></article>
+          <article class="guide-card"><span class="step">05 · Preço</span><h3>Compare com o mercado</h3><p>Um preço muito abaixo dos anúncios comparáveis pode ser um alerta. Preço sozinho não prova falsificação: considere a edição, conservação, procedência e referências confiáveis.</p></article>
+          <article class="guide-card"><span class="step">06 · Dúvida</span><h3>Não conclua por um detalhe</h3><p>Reúna várias evidências e consulte colecionadores experientes. Se continuar em dúvida, não finalize a compra até obter uma verificação independente.</p></article>
+        </div>
+        <div class="notice">Este guia ajuda a identificar sinais de alerta, mas fotos e códigos não autenticam uma carta com certeza. A confirmação deve considerar a edição e uma comparação especializada.</div>
+      </section>
+
+      <section class="page" id="desejos"><div class="page-heading"><h2>Lista de Desejos</h2></div><div data-view="desejos"></div></section>
+
+      <section class="page" id="perguntas"><div class="page-heading"><h2>Perguntas</h2></div><div id="qa"></div></section>
+
+      <section class="page" id="conta"><div class="page-heading"><h2>Conta</h2></div><div id="account"></div></section>
+    </main>
+    <footer>Catálogo de My Little Pony Kayou · Cartas e códigos: <a href="https://cardatlas.com.br/collections/my-little-pony" target="_blank" rel="noreferrer" style="color:inherit">CardAtlas</a></footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="zoom" onclick="this.close()"><img alt=""></dialog><script src="config.js"></script><script src="catalog.js"></script><script type="module" src="app.js"></script>
+</body>
+</html>
