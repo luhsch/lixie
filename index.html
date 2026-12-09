@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3faff">
+  <link rel="icon" type="image/png" href="assets/lixie-logo.png">
   <title>Lixie — My Little Pony Kayou</title>
   <script>
     try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
@@ -36,7 +37,7 @@
     .mark { width: 78px; height: 78px; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden; border: 1px solid #cfe5f4; border-radius: 20px; background: var(--accent-dark); color: white; font-size: 21px; }
     .brand-copy { min-width: 0; }
     .eyebrow { margin: 0 0 3px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
-    h1 { overflow: hidden; margin: 0; font-size: clamp(20px, 3vw, 26px); letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
+    h1 { overflow: hidden; margin: 0; color:var(--trixie-deep,var(--ink)); font-family:"Trebuchet MS", "Segoe UI", sans-serif; font-size:clamp(22px,3vw,29px); font-style:italic; font-weight:900; letter-spacing:-.07em; text-overflow:ellipsis; white-space:nowrap; }
     .top-note { color: var(--muted); font-size: 13px; }
     .community { position: relative; }
     .community-toggle { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); cursor: pointer; font-size: 13px; font-weight: 650; }
@@ -547,18 +548,25 @@
     .theme-icon,.pagination button,.question-row button,.meta-more { color:var(--button-main); }
     .tab.active::after { content:""; display:inline-block; width:16px; height:16px; margin-left:7px; vertical-align:-4px; background:var(--cutie-pattern) center / contain no-repeat; }
     .page-heading h2::before { content:""; display:inline-block; width:25px; height:25px; margin-right:10px; vertical-align:-3px; background:var(--cutie-pattern) center / contain no-repeat; box-shadow:none; text-shadow:none; }
-    .welcome-card::before,.welcome-card::after,.question-compose-card::after,.owned-mark::after {
+    .welcome-card::before,.welcome-card::after { content:none!important; display:none!important; background:none!important; }
+    .question-compose-card::after,.owned-mark::after {
       content:""; background:var(--cutie-pattern) center / contain no-repeat; color:transparent; text-shadow:none; transform:none; opacity:.82;
     }
-    .welcome-card::before { width:30px; height:30px; }
-    .welcome-card::after { width:36px; height:36px; letter-spacing:0; }
     .question-compose-card::after { width:23px; height:23px; }
     .owned-mark::after { width:12px; height:12px; }
     .empty-icon { font-size:0; }
     .empty-icon::before { content:""; display:block; width:25px; height:25px; background:var(--cutie-pattern) center / contain no-repeat; }
     .side-trixie { width:clamp(132px,14vw,220px); height:clamp(165px,28vh,285px); }
-    @media (min-width:1280px) and (max-width:1500px) {
-      .side-trixie { width:clamp(96px,calc((100vw - 1180px)/2 - 8px),210px); height:clamp(135px,27vh,240px); }
+    .mobile-side-character { display:none; }
+    .account-action { min-height:40px; padding:10px 13px; font-size:13px; }
+    .tab.account-action { border:1px solid color-mix(in srgb,var(--button-main) 30%,var(--line)); border-radius:12px; background:color-mix(in srgb,var(--button-main) 10%,var(--surface)); color:var(--button-main); }
+    .tab.account-action.active { border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 18%,var(--surface)); color:var(--button-main); }
+    @media(max-width:760px) {
+      .side-magic { display:block; z-index:2; }
+      .side-trixie { display:none; }
+      .mobile-side-character { display:block; position:fixed; right:-6px; bottom:0; width:clamp(88px,25vw,132px); height:clamp(125px,23vh,190px); object-fit:contain; object-position:right bottom; opacity:.78; filter:drop-shadow(0 4px 10px #30244520); }
+      .header-actions { flex-wrap:wrap; justify-content:flex-end; }
+      .account-action { white-space:nowrap; }
     }
   </style>
 </head>
@@ -566,6 +574,7 @@
   <div class="side-magic" aria-hidden="true">
     <img class="side-trixie side-trixie-left" id="sideCharacterLeft" src="assets/trixie-mini.png" alt="">
     <img class="side-trixie side-trixie-right" id="sideCharacterRight" src="assets/trixie-portrait.png" alt="">
+    <img class="mobile-side-character" id="mobileSideCharacter" src="assets/trixie-portrait.png" alt="">
   </div>
   <div class="shell">
     <header>
@@ -584,6 +593,7 @@
             <button class="community-link" data-community="WhatsApp">WhatsApp</button>
           </div>
         </div>
+        <button class="community-toggle account-action tab" id="accountTab" data-page="conta" type="button">Entrar</button>
         </div>
       </div>
       <nav aria-label="Navegação principal">
@@ -593,7 +603,6 @@
         <button class="tab" data-page="autenticidade">Autenticidade</button>
         <button class="tab" data-page="desejos">Lista de Desejos</button>
         <button class="tab" data-page="perguntas">Perguntas</button>
-        <button class="tab" data-page="conta" id="accountTab">Entrar</button>
       </nav>
     </header>
 
@@ -681,9 +690,9 @@
   </script>
   <script>
     (()=>{
-      const root=document.documentElement,picker=document.getElementById('themePicker'),toggle=document.getElementById('themePickerToggle'),menu=document.getElementById('themePickerMenu'),current=document.getElementById('themePickerCurrent'),sideLeft=document.getElementById('sideCharacterLeft'),sideRight=document.getElementById('sideCharacterRight'),meta=document.querySelector('meta[name="theme-color"]'),options=[...menu.querySelectorAll('[data-palette]')];
+      const root=document.documentElement,picker=document.getElementById('themePicker'),toggle=document.getElementById('themePickerToggle'),menu=document.getElementById('themePickerMenu'),current=document.getElementById('themePickerCurrent'),sideLeft=document.getElementById('sideCharacterLeft'),sideRight=document.getElementById('sideCharacterRight'),mobileCharacter=document.getElementById('mobileSideCharacter'),meta=document.querySelector('meta[name="theme-color"]'),options=[...menu.querySelectorAll('[data-palette]')];
       const close=()=>{menu.hidden=true;toggle.setAttribute('aria-expanded','false')};
-      const select=name=>{const option=options.find(x=>x.dataset.palette===name)||options[0],face=option.dataset.image;root.dataset.palette=option.dataset.palette;current.src=face;let left=option.dataset.sideLeft||face,right=option.dataset.sideRight||face;if(option.dataset.sideFunny&&Math.random()<.03){if(option.dataset.funnySide==='left')left=option.dataset.sideFunny;else right=option.dataset.sideFunny}sideLeft.src=left;sideRight.src=right;toggle.setAttribute('aria-label',`Tema atual: ${option.title}. Abrir seletor de tema`);options.forEach(x=>x.setAttribute('aria-pressed',String(x===option)));meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()||'#f3faff';try{localStorage.setItem('lixie-palette',option.dataset.palette)}catch{}};
+      const select=name=>{const option=options.find(x=>x.dataset.palette===name)||options[0],face=option.dataset.image,baseLeft=option.dataset.sideLeft||face,baseRight=option.dataset.sideRight||face;root.dataset.palette=option.dataset.palette;current.src=face;let left=baseLeft,right=baseRight,funny=null;if(option.dataset.sideFunny&&Math.random()<.03){funny=option.dataset.sideFunny;if(option.dataset.funnySide==='left')left=funny;else right=funny}sideLeft.src=left;sideRight.src=right;mobileCharacter.src=funny||[baseLeft,baseRight][Math.floor(Math.random()*2)];toggle.setAttribute('aria-label',`Tema atual: ${option.title}. Abrir seletor de tema`);options.forEach(x=>x.setAttribute('aria-pressed',String(x===option)));meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()||'#f3faff';try{localStorage.setItem('lixie-palette',option.dataset.palette)}catch{}};
       select(root.dataset.palette||'trixie');
       toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden))});
       options.forEach(option=>option.addEventListener('click',()=>{select(option.dataset.palette);close()}));
