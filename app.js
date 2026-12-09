@@ -15,12 +15,16 @@ for(const l of RAW.split('\n').map(x=>x.trim())){
   else if(p[0]=='I')add(p[1],p[2],p.slice(3).join('|'));
 }
 const all=[...cards.values()];
+const MESES={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+const dateKey=s=>{s=String(s||'');const y=+(/(\d{4})/.exec(s)||[])[1]||9999,m=MESES[((/[A-Za-z]+/.exec(s)||[''])[0]).toLowerCase()]||(/\d{4}\s*-\s*\d{4}/.test(s)?1:12),d=+(/\b(\d{1,2}),/.exec(s)||[])[1]||0;return y*400+m*32+d};
+all.forEach(c=>{c.o=c.n;c.d=Math.min(...c.boxes.map(b=>dateKey(meta[b]?.date)));c.bi=Math.min(...c.boxes.map(b=>boxes.indexOf(b)))});
+const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR CR XR AR OR BP SC SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
 const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
-const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{},txt:{},boxes:{}};
+const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{},txt:{},boxes:{},names:{}};
 let F,A,db,auth;
 
 const price=c=>S.prices[id(c.code)]?.p??null; /* sem preço até o admin definir */
@@ -29,18 +33,18 @@ const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{cons
 /* telas de cartas: Preços, Checklist e Lista de Desejos */
 const views=['precos','checklist','desejos','boxcards'];
 function setup(v){
-  const f=S.f[v]={q:'',box:'',r:'',sort:'',st:'',n:60,by:'rar',dir:'asc'}, el=$(`[data-view=${v}]`);
+  const f=S.f[v]={q:'',box:'',r:'',st:'',n:60,by:'rar',dir:'asc'}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
-  const sorts=[['char','Personagem'],...(v=='checklist'?[['qty','Quantidade']]:[['love','Mais corações']])];
-  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${sel('sort','Outras ordens',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
+  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
   <div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button></div>`;
   el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
     if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
     draw(v)};
   el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
   el.querySelector('.order').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;
-    if(b.dataset.t=='by')f.by=f.by=='rar'?'price':'rar';else f.dir=f.dir=='asc'?'desc':'asc';
-    f.sort='';el.querySelector('[data-k=sort]').value='';f.n=60;draw(v)};
+    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date']:['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
+    else f.dir=f.dir=='asc'?'desc':'asc';
+    f.n=60;draw(v)};
 }
 function draw(v){
   const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
@@ -50,17 +54,18 @@ function draw(v){
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
     return (v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
     &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
-  if(v=='checklist')f.by='rar';
+  if(v=='checklist'&&f.by=='price')f.by='rar';
   const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
-  ord.innerHTML=`${v=='checklist'?'':`<button class="subtab ${f.sort?'':'active'}" data-t="by">Ordem: ${f.by=='price'?'Preço':'Raridade'}</button>`}<button class="subtab ${f.sort?'':'active'}" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
+  ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
   const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r)-rarRank(b.r):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r)-rarRank(b.r)};
-  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort]||(f.by=='price'?byPrice:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm);
+  const byDate=(a,b)=>(a.d-b.d)*dm||(a.bi-b.bi)*dm||rarRank(a.r)-rarRank(b.r);
+  const by=f.by=='price'?byPrice:f.by=='date'?byDate:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
   L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
     return `<article class="card-item" data-code="${code}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
     <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-label="Lista de desejos">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
-    <p class="card-name">${esc(c.n)}</p><p class="card-code">${code}</p>
+    <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
     <div class="card-meta"><span class="meta-pill" title="${esc(c.boxes.join(', '))}">${c.boxes.length>1?`Em ${c.boxes.length} boxes`:esc(c.boxes[0])}</span></div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
     :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button><br><small>♥ ${S.hearts[id(c.code)]||0}</small></p>`}</div></article>`}).join('');
@@ -155,6 +160,11 @@ document.addEventListener('click',async e=>{
       const x=t.trim();if(!x){delete S.prices[k];await F.deleteDoc(F.doc(db,'precos',k));redraw();return}
       const v=parseFloat(x.replace(',','.'));if(!(v>=0))return toast('Preço inválido');
       S.prices[k]={p:v};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);redraw();return}
+    if(act=='name'){if(!S.admin||!S.edit)return;const c=cards.get(code),t=prompt('Nome da carta — deixe vazio para voltar ao original',c.n);if(t===null)return;
+      const x=t.trim(),ref=F.doc(db,'meta','nomes');
+      if(!x||x==c.o){await F.setDoc(ref,{[nk(code)]:F.deleteField()},{merge:true});delete S.names[nk(code)];c.n=c.o}
+      else{await F.setDoc(ref,{[nk(code)]:x},{merge:true});S.names[nk(code)]=x;c.n=x}
+      redraw();return}
     if(!S.user)return toast('Ainda conectando…');
     if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
@@ -191,8 +201,8 @@ function boxInfo(b){
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 function openBox(b){
-  const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.sort='';f.by='rar';f.dir='asc';f.n=60;
-  el.querySelector('[data-k=q]').value='';el.querySelector('[data-k=sort]').value='';
+  const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.by='rar';f.dir='asc';f.n=60;
+  el.querySelector('[data-k=q]').value='';
   el.querySelector('[data-k=r]').innerHTML=rarOpts(rarsOf(b),'');
   const bs=el.querySelector('[data-k=box]');bs.value=b;bs.hidden=true;
   $('#boxList').hidden=true;$('#boxDetail').hidden=false;boxInfo(b);draw('boxcards');scrollTo(0,0);
@@ -382,6 +392,7 @@ if(FIREBASE.apiKey){
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
   col('coracoes',(k,d)=>S.hearts[k]=d.n);F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[d.id]=d.data());redraw()});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
+  F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=s.data()||{};all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};drawTexts();drawBlocks()});
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
   A.onAuthStateChanged(auth,async x=>{
