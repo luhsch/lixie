@@ -23,9 +23,8 @@ const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<op
 const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{}};
 let F,A,db,auth;
 
-const price=c=>S.prices[id(c.code)]?.p??PRICE_SELL_DEFAULTS_BRL[c.r.replace(/^[?◇]/,'')]??PRICE_SELL_DEFAULTS_BRL.OTHER;
+const price=c=>S.prices[id(c.code)]?.p??null; /* sem preço até o admin definir */
 const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{const m=e.regex.exec(c.n);if(m&&m.index<pos){pos=m.index;best=i}});return best};
-const trend=c=>{const x=S.prices[id(c.code)];return !x||x.p==x.ant?['flat','—','Estável']:x.p>x.ant?['up','↑','Subindo']:['down','↓','Descendo']};
 
 /* telas de cartas: Preços, Checklist e Lista de Desejos */
 const views=['precos','checklist','desejos','boxcards'];
@@ -42,22 +41,22 @@ function setup(v){
 }
 function draw(v){
   const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
-  el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar'}</button><label class="subtab">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>`:'';
+  el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar'}</button><label class="subtab">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${S.edit&&v!='checklist'?'<button class="subtab" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
   if(v!='precos'&&v!='boxcards'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
   const terms=norm(f.q).split(' ').filter(Boolean);
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
     return (v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
     &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
-  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),hi:(a,b)=>price(b)-price(a),lo:(a,b)=>price(a)-price(b),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort]||(v=='boxcards'?(a,b)=>rarRank(a.r)-rarRank(b.r):null);
+  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),hi:(a,b)=>(price(b)??-1)-(price(a)??-1),lo:(a,b)=>(price(a)??1e12)-(price(b)??1e12),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort]||(v=='boxcards'?(a,b)=>rarRank(a.r)-rarRank(b.r):null);
   if(by)L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
-  grid.innerHTML=L.slice(0,f.n).map(c=>{const [cls,ar,tx]=trend(c), q=S.own[c.code]||0, code=esc(c.code);
+  grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
     return `<article class="card-item" data-code="${code}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
     <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-label="Lista de desejos">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
     <p class="card-name">${esc(c.n)}</p><p class="card-code">${code}</p>
     <div class="card-meta"><span class="meta-pill" title="${esc(c.boxes.join(', '))}">${c.boxes.length>1?`Em ${c.boxes.length} boxes`:esc(c.boxes[0])}</span></div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
-    :`<p class="card-price"><button data-act="price">${money(price(c))}</button> <span class="${cls}" title="${tx}">${ar}</span><br><small>♥ ${S.hearts[id(c.code)]||0}${S.prices[id(c.code)]?'':' · estimado'}</small></p>`}</div></article>`}).join('');
+    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button><br><small>♥ ${S.hearts[id(c.code)]||0}</small></p>`}</div></article>`}).join('');
   el.querySelector('.pagination').hidden=L.length<=f.n;
   grid.querySelectorAll('.card-item').forEach(a=>io.observe(a));
 }
@@ -79,19 +78,74 @@ async function upload(files,forced){
     catch(e){bad.push(f.name)}}
   redraw();drawBoxes();toast(`${ok} salvas`+(bad.length?` · falharam: ${bad.slice(0,3).join(', ')}`:''));
 }
-document.addEventListener('change',e=>{if(e.target.matches('[data-bulk]'))upload([...e.target.files])});
+document.addEventListener('change',e=>{if(e.target.matches('[data-bulk]'))upload([...e.target.files]);
+  if(e.target.matches('[data-import]')){const f=e.target.files[0];e.target.value='';importar(f)}});
+
+/* preço de todas as cartas de uma raridade (modo edição, só admin) */
+function bulkPrice(){
+  if(!S.admin||!db)return;
+  let d=$('#bulkPrice');if(!d){d=document.createElement('dialog');d.id='bulkPrice';document.body.append(d)}
+  d.innerHTML=`<div class="account-card"><h3>Preço por raridade</h3><select class="control" id="bpR"><option value="">Escolha a raridade</option>${rarsOf('').map(r=>`<option value="${esc(r)}">${esc(r)} (${all.filter(c=>c.r==r).length})</option>`).join('')}</select>
+    <input class="control" id="bpP" inputmode="decimal" placeholder="Preço em R$ (vazio remove o preço)" style="margin-top:8px">
+    <p class="muted">Vale para todas as cartas dessa raridade, em todas as boxes.</p>
+    <button class="primary-button" id="bpOk">Aplicar</button> <button class="soft-button" id="bpNo">Cancelar</button></div>`;
+  $('#bpNo').onclick=()=>d.close();
+  $('#bpOk').onclick=async()=>{
+    const r=$('#bpR').value,x=$('#bpP').value.trim(),v=x?parseFloat(x.replace(',','.')):null;
+    if(!r)return toast('Escolha a raridade');
+    if(x&&!(v>=0))return toast('Preço inválido');
+    const L=all.filter(c=>c.r==r);
+    if(!confirm(`${v==null?'Remover o preço de':`Definir ${money(v)} para`} ${L.length} cartas ${r}?`))return;
+    $('#bpOk').disabled=true;
+    try{
+      for(let i=0;i<L.length;i+=400){const w=F.writeBatch(db);
+        L.slice(i,i+400).forEach(c=>{const ref=F.doc(db,'precos',id(c.code));v==null?w.delete(ref):w.set(ref,{p:v})});await w.commit()}
+      L.forEach(c=>{const k=id(c.code);v==null?delete S.prices[k]:S.prices[k]={p:v}});
+      d.close();redraw();toast(`${L.length} cartas ${r} atualizadas.`);
+    }catch(err){console.error(err);$('#bpOk').disabled=false;toast('Não foi possível salvar.')}
+  };
+  d.showModal();
+}
+
+/* checklist em JSON (mesmo formato do site pessoal: owned + acquiredAt) */
+function exportar(){
+  const owned=Object.fromEntries(Object.entries(S.own).filter(([,q])=>q>0));
+  const blob=new Blob([JSON.stringify({app:'MLP-Kayou-Checklist',version:2,exportedAt:new Date().toISOString(),owned,acquiredAt:{}},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mlp-kayou-checklist-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast(`${Object.keys(owned).length} cartas exportadas.`);
+}
+async function importar(file){
+  if(!file)return;
+  if(!S.user||S.user.anon)return toast('Entre na sua conta para importar.');
+  try{
+    const d=JSON.parse(await file.text());
+    if(!d||!d.owned||typeof d.owned!='object'||Array.isArray(d.owned))return toast('Arquivo de backup inválido.');
+    const key=s=>String(s).toUpperCase().replace(/[^A-Z0-9◇?]/g,''),map=new Map(all.map(c=>[key(c.code),c.code])),q={};let skip=0;
+    for(const[c,n]of Object.entries(d.owned)){const v=parseInt(n,10);if(!(v>0))continue;const code=map.get(key(c));code?q[code]=v:skip++}
+    const n=Object.keys(q).length,cur=Object.keys(S.own).length;
+    if(!n)return toast('Nenhuma carta reconhecida no arquivo.');
+    if(!confirm(`Importar ${n} cartas${skip?` (${skip} não reconhecidas serão ignoradas)`:''}?\nIsso substitui a sua coleção atual (${cur} cartas).`))return;
+    await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q});
+    S.own=q;draw('checklist');toast(`${n} cartas importadas.`);
+  }catch(err){console.error(err);toast('Erro ao ler o arquivo JSON.')}
+}
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
   if(act=='edit'){S.edit=!S.edit;redraw();drawBoxes();return}
   if(act=='boxlogo'){if(!S.admin)return;const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],b.dataset.key);i.click();return}
   if(act=='del'){return apagarPergunta(b)}
+  if(act=='bulkprice'){return bulkPrice()}
+  if(act=='export'){return exportar()}
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
     if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
       else{const im=b.querySelector('img');if(im){$('#zoom img').src=im.src;$('#zoom').showModal()}}return}
-    if(act=='price'){if(!S.admin||!S.edit)return;const c=cards.get(code),v=parseFloat(prompt('Novo preço (R$)',price(c))?.replace(',','.'));
-      if(v>=0){S.prices[k]={p:v,ant:price(c)};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);redraw()}return}
+    if(act=='price'){if(!S.admin||!S.edit)return;const c=cards.get(code),cur=price(c),t=prompt('Preço (R$) — deixe vazio para remover o preço',cur==null?'':String(cur).replace('.',','));if(t===null)return;
+      const x=t.trim();if(!x){delete S.prices[k];await F.deleteDoc(F.doc(db,'precos',k));redraw();return}
+      const v=parseFloat(x.replace(',','.'));if(!(v>=0))return toast('Preço inválido');
+      S.prices[k]={p:v};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);redraw();return}
     if(!S.user)return toast('Ainda conectando…');
     if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
@@ -141,7 +195,7 @@ $('#boxBack').onclick=()=>{S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#b
 function account(first=false){
   const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';
   if(!db){el.innerHTML='<p>Configure o Firebase em config.js para ativar as contas.</p>';return}
-  if(logged){el.innerHTML=`<div class="account-card"><h3>${esc(S.user.nome)}</h3><button class="soft-button" id="out">Sair</button><div id="users"></div></div>`;$('#out').onclick=()=>A.signOut(auth);if(S.admin)users();return}
+  if(logged){el.innerHTML=`<div class="account-card"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><button class="soft-button" id="out">Sair</button><div id="users"></div></div>`;$('#out').onclick=()=>A.signOut(auth);if(S.admin)users();return}
   el.innerHTML=`<form class="account-card"><p>A conta é opcional.</p><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}
   <button class="primary-button">${first?'Criar conta':'Entrar'}</button> <button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
@@ -220,7 +274,7 @@ if(FIREBASE.apiKey){
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
-  col('coracoes',(k,d)=>S.hearts[k]=d.n);col('precos',(k,d)=>S.prices[k]=d);
+  col('coracoes',(k,d)=>S.hearts[k]=d.n);F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[d.id]=d.data());redraw()});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
