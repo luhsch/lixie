@@ -27,6 +27,7 @@ const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firest
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
 const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);if(b=='SC')return RARITY_ORDER.indexOf('ZR')+.25+(r.includes('◇')?.5:0);return (i<0?1000:i)+(b!=r?.5:0)};
 const rarityLevel=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return r.includes('◇')?Math.min(4,n+1):n};
+const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');let m=/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(s);if(m)return Number(m[1])/Number(m[2]);m=/^(\d+(?:\.\d+)?)\s+(?:por|per)\s+(?:pacote|pack|box)/.exec(s);return m?Number(m[1]):null};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
@@ -65,7 +66,7 @@ function setup(v){
     draw(v)};
   el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
   el.querySelector('.order').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;
-    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date']:['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
+    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date','qty']:['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
     else f.dir=f.dir=='asc'?'desc':'asc';
     f.n=60;draw(v)};
 }
@@ -81,19 +82,20 @@ function draw(v){
     &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
   if(v=='checklist'&&f.by=='price')f.by='rar';
   const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
-  ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
+  ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data',qty:'Quantidade'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
   const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r)-rarRank(b.r):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r)-rarRank(b.r)};
   const byDate=(a,b)=>(a.d-b.d)*dm||(a.bi-b.bi)*dm||rarRank(a.r)-rarRank(b.r);
-  const by=f.by=='price'?byPrice:f.by=='date'?byDate:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
+  const byQuantity=(a,b)=>((S.own[a.code]||0)-(S.own[b.code]||0))*dm||rarRank(a.r)-rarRank(b.r);
+  const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
   L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
-    return `<article class="card-item" data-code="${code}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
+    return `<article class="card-item" data-code="${code}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${code}${v=='checklist'&&q?'<span class="owned-mark" aria-label="Carta na sua coleção">✓</span>':''}</div><div class="card-body">
     <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(c.boxes[0])}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
-    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button><br><small>♥ ${S.hearts[id(c.code)]||0}</small></p>`}</div></article>`}).join('');
+    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}<br><small>♥ ${S.hearts[id(c.code)]||0}</small></p>`}</div></article>`}).join('');
   {const shown=Math.min(f.n,L.length),rest=L.length-shown,pg=el.querySelector('.pagination');
     pg.hidden=!L.length;
     const btn=pg.querySelector('button');btn.hidden=rest<=0;btn.textContent=`Carregar mais (faltam ${rest} ${rest==1?'carta':'cartas'})`;
@@ -132,7 +134,7 @@ function setCardImage(code,src){
   });
 }
 function setOwnedUI(code,count){
-  document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;const value=card.querySelector('.quantity span');if(value)value.textContent=count});
+  document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;const value=card.querySelector('.quantity span');if(value)value.textContent=count;const image=card.querySelector('.card-image'),mark=image?.querySelector('.owned-mark');if(count&&!mark){const badge=document.createElement('span');badge.className='owned-mark';badge.setAttribute('aria-label','Carta na sua coleção');badge.textContent='✓';image.append(badge)}else if(!count)mark?.remove()});
   const f=S.f.checklist,el=$('[data-view="checklist"]');if(!f||!el)return;
   const terms=norm(f.q).split(' ').filter(Boolean),matches=all.filter(c=>{const q=S.own[c.code]||0,text=norm(c.code+' '+c.n+' '+c.r);return(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))&&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
   el.querySelector('.results-bar').textContent=`${matches.length} cartas · você tem ${matches.filter(c=>S.own[c.code]).length}`;
@@ -247,14 +249,14 @@ document.addEventListener('click',async e=>{
       on?S.wish.add(code):S.wish.delete(code);setHeartUI(code,on);b.disabled=false;return}
     const before=S.own[code]||0,q=Math.max(0,before+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];
     const statusFits=n=>{const filter=S.f.checklist.st;return !filter||(filter=='miss'?!n:filter=='has'?n>0:n>1)};
-    if(S.f.checklist.st&&statusFits(before)!==statusFits(q))draw('checklist');else setOwnedUI(code,q);
+    if(S.f.checklist.by=='qty'||S.f.checklist.st&&statusFits(before)!==statusFits(q))draw('checklist');else setOwnedUI(code,q);
     await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q:S.own});
   }catch(err){console.error(err);b.disabled=false;toast('Não foi possível salvar.')}
 });
 
 /* aba Boxes: logo, pull rate, pacotes e cartas de cada box (dados em boxes.js) */
-const slug=b=>b.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), boxKey=b=>'box-'+slug(b);
-const GRUPOS={'Main':'Brilliant-Bright Moon','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
+const slug=b=>b.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/,''), boxKey=b=>{const m=/^Moon Edition Box (\d+)$/.exec(b);return m?'box-brilliant-bright-moon-box-'+m[1]:'box-'+slug(b)};
+const GRUPOS={'Main':'Moon Edition','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
 const boxCount={};all.forEach(c=>c.boxes.forEach(b=>boxCount[b]=(boxCount[b]||0)+1));
 const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;logoIO.unobserve(e.target);
   const k=e.target.dataset.logo;
@@ -272,7 +274,7 @@ const lbl=k=>esc(S.txt['lbl_'+k]??LBL[k]);
 function boxInfo(b){
   const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, cnt={}, ed=S.admin&&S.edit;
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
-  const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
+  const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>{const a=pullOdds(got[x]),c=pullOdds(got[y]);return a!=null&&c!=null&&a!==c?c-a:a!=null&&c==null?-1:a==null&&c!=null?1:rarRank(x)-rarRank(y)||x.localeCompare(y)});
   const val=v=>v==null||v===''?'—':esc(v);
   $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div><h3>${esc(b)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
     <div class="box-stats"><div><b>${val(I.pacotes)}${pen('boxfield','data-f="pacotes"')}</b><span>${lbl('pac')}</span></div><div><b>${val(I.cartas)}${pen('boxfield','data-f="cartas"')}</b><span>${lbl('car')}</span></div><div><b>${boxCount[b]||0}</b><span>${lbl('dif')}</span></div></div>

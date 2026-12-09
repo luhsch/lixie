@@ -269,6 +269,7 @@
     .card-item:hover,.box-tile:hover { border-color:#b9def3; box-shadow:0 10px 25px #337ba51a; transform:translateY(-3px); }
     .card-image { background:linear-gradient(145deg,#edf8ff,#e4f3fc); }
     .card-image img { transition:transform .35s cubic-bezier(.2,.75,.25,1); }
+    .owned-mark { position:absolute; top:9px; left:9px; z-index:2; display:grid; place-items:center; width:30px; height:30px; border:2px solid #fff; border-radius:50%; background:#278b68; color:#fff; font-size:21px; font-weight:900; line-height:1; box-shadow:0 2px 8px #0005; pointer-events:none; }
     .card-image:hover img:not(.land) { transform:scale(1.045); }
     .card-image img.land:hover { transform:translate(-50%,-50%) rotate(90deg) scale(1.045); }
     .heart { display:grid; place-items:center; background:var(--surface); color:#8da5b6; transition:transform .18s,color .18s,background .18s,border-color .18s; }
@@ -318,6 +319,38 @@
       .welcome-trixie { right:4px; width:120px; height:128px; }
     }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+
+    /* Botões e seletores com o mesmo acabamento azul */
+    .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.primary-button,.pagination button,.quantity button,.meta-more {
+      min-height:40px; border:1px solid #c9dfef; border-radius:12px; font-family:inherit; font-weight:700;
+      transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s,transform .16s;
+    }
+    .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.pagination button {
+      background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--surface) 88%,var(--accent-soft)));
+      box-shadow:0 2px 5px #285f8010;
+    }
+    .soft-button:hover,.subtab:hover,.sort-direction:hover,.theme-toggle:hover,.community-toggle:hover,.pagination button:hover {
+      border-color:#82b8dc; background:var(--accent-soft); box-shadow:0 4px 12px #287db61b; transform:translateY(-1px);
+    }
+    .soft-button:active,.subtab:active,.sort-direction:active,.theme-toggle:active,.community-toggle:active,.primary-button:active,.pagination button:active,.quantity button:active { transform:translateY(0) scale(.98); }
+    .subtab.active { border-color:#91c5e7; background:linear-gradient(180deg,#f1f9ff,#e1f2ff); color:#246f9e; box-shadow:inset 0 0 0 1px #ffffffb0; }
+    .primary-button { border-color:#287db6; background:linear-gradient(135deg,#4ba1d5,#287db6); color:#fff; box-shadow:0 4px 12px #287db62b; }
+    .primary-button:hover { border-color:#1f699b; background:linear-gradient(135deg,#398fc6,#1f699b); box-shadow:0 6px 16px #287db638; transform:translateY(-1px); }
+    .quantity button { display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-dark); font-size:16px; font-weight:800; box-shadow:0 2px 5px #285f8010; }
+    .quantity button:hover { border-color:#82b8dc; background:#d9efff; }
+    .pagination button { color:var(--accent-dark); }
+    .control { border-radius:12px; border-color:#cfe0ec; box-shadow:0 2px 6px #285f8008; transition:border-color .16s,box-shadow .16s,background-color .16s; }
+    .control:hover { border-color:#a6cde7; }
+    select.control { appearance:none; -webkit-appearance:none; padding-right:38px; cursor:pointer; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23287db6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 13px center; }
+    select.control option { padding:9px 10px; background:var(--surface); color:var(--ink); }
+    select.control option:checked { background:#dcefff; color:#1e648f; }
+    :where(button,a,input,select,[tabindex]):focus-visible { outline:3px solid #62a9dc66; outline-offset:2px; }
+    :root[data-theme="dark"] .soft-button,:root[data-theme="dark"] .subtab,:root[data-theme="dark"] .sort-direction,:root[data-theme="dark"] .theme-toggle,:root[data-theme="dark"] .community-toggle,:root[data-theme="dark"] .pagination button { border-color:#35516a; background:linear-gradient(180deg,#1b2d3d,#182635); box-shadow:0 2px 7px #0002; }
+    :root[data-theme="dark"] .soft-button:hover,:root[data-theme="dark"] .subtab:hover,:root[data-theme="dark"] .sort-direction:hover,:root[data-theme="dark"] .theme-toggle:hover,:root[data-theme="dark"] .community-toggle:hover,:root[data-theme="dark"] .pagination button:hover { border-color:#5485a9; background:#20394d; }
+    :root[data-theme="dark"] .subtab.active { border-color:#5485a9; background:linear-gradient(180deg,#294a63,#20394d); color:#c8e8fb; }
+    :root[data-theme="dark"] .control { border-color:#35516a; background-color:#182635; box-shadow:0 2px 7px #0002; }
+    :root[data-theme="dark"] select.control option:checked { background:#294a63; color:#e5f2fa; }
+    @media (prefers-reduced-motion:reduce) { .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.primary-button,.pagination button,.quantity button { transition:none; } }
   </style>
 </head>
 <body>
@@ -421,6 +454,6 @@
       update();button.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('lixie-theme',dark?'dark':'light')}catch{}update()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-text-cache-rarity7"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-moon-fx03-1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-checklist-quantity-mark2"></script>
 </body>
 </html>
