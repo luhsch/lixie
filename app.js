@@ -14,7 +14,12 @@ for(const l of RAW.split('\n').map(x=>x.trim())){
   else if(p[0]=='B')p.slice(6).join('|').split(';').forEach((n,i)=>add(p[1],p[2]+String((+p[3]||1)+i).padStart(+p[4]||0,'0')+(p[5]||''),n));
   else if(p[0]=='I')add(p[1],p[2],p.slice(3).join('|'));
 }
-const all=[...cards.values()], rars=[...new Set(all.map(c=>c.r))].sort();
+const all=[...cards.values()];
+/* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
+const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR CR XR AR OR BP SC SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
+const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
+const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
+const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},f:{}};
 let F,A,db,auth;
 
@@ -28,9 +33,11 @@ function setup(v){
   const f=S.f[v]={q:'',box:'',r:'',sort:'',st:'',n:60}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
   const sorts=[['char','Personagem'],...(v=='checklist'?[['qty','Quantidade']]:[['hi','Maior preço'],['lo','Menor preço'],['love','Mais corações']])];
-  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}${sel('r','Raridades',rars.map(r=>[r,r]))}${sel('sort','Ordem da box',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
+  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${sel('sort','Ordem da box',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
   <div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button></div>`;
-  el.oninput=e=>{const k=e.target.dataset.k;if(k){f[k]=e.target.value;f.n=60;draw(v)}};
+  el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
+    if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
+    draw(v)};
   el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
 }
 function draw(v){
