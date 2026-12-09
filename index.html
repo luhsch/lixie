@@ -3,24 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f6f3">
+  <meta name="theme-color" content="#f3faff">
   <title>Lixie — My Little Pony Kayou</title>
+  <script>try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
   <style>
     :root {
       color-scheme: light;
-      --paper: #f7f6f3;
+      --paper: #f3faff;
       --surface: #fff;
-      --ink: #292a2d;
-      --muted: #77787c;
-      --line: #e8e6e1;
-      --accent: #757b70;
-      --accent-dark: #596050;
-      --accent-soft: #edf0e9;
+      --ink: #20384b;
+      --muted: #71889a;
+      --line: #dcecf6;
+      --accent: #62a9dc;
+      --accent-dark: #287db6;
+      --accent-soft: #e7f5ff;
       --radius: 18px;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: var(--paper); }
+    body { margin: 0; color: var(--ink); background: var(--paper); transition: background .25s, color .25s; }
     button, input, select { font: inherit; }
     button { color: inherit; }
     .shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
@@ -205,6 +206,68 @@
       .toast { right: 14px; bottom: 76px; left: 14px; text-align: center; }
       dialog { max-width: 100vw; }
     }
+    /* Trixie palette, soft motion, and a saved dark theme. */
+    .header-actions { display:flex; align-items:center; gap:9px; }
+    .theme-toggle { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); cursor:pointer; font-size:12px; font-weight:700; transition:transform .18s,background .2s,border-color .2s; }
+    .theme-toggle:hover { transform:translateY(-1px); border-color:var(--accent); }
+    .theme-icon { color:var(--accent-dark); font-size:16px; }
+    .welcome-card { position:relative; display:flex; align-items:center; min-height:174px; overflow:hidden; margin:0 0 30px; padding:26px 32px; border:1px solid #cfe8f8; border-radius:22px; background:linear-gradient(112deg,#e9f7ff 0%,#f8fcff 66%,#d8f0ff 100%); box-shadow:0 12px 34px #3789bd0e; }
+    .welcome-copy { position:relative; z-index:1; max-width:570px; }
+    .welcome-kicker { color:#368bc1; font-size:11px; font-weight:800; letter-spacing:.11em; text-transform:uppercase; }
+    .welcome-copy h2 { margin:9px 0 7px; color:#275d82; font-size:clamp(22px,3.6vw,31px); letter-spacing:-.045em; }
+    .welcome-copy p { margin:0; color:#66869e; font-size:14px; line-height:1.6; }
+    .welcome-trixie { position:absolute; right:18px; bottom:-16px; width:188px; height:170px; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 7px 9px #287db61b); animation:trixie-float 3.6s ease-in-out infinite; }
+    @keyframes trixie-float { 50% { transform:translateY(-6px) rotate(-2deg); } }
+    .page-heading p { max-width:420px; }
+    .mark { border-color:#cfe5f4; color:var(--accent-dark); }
+    .brand-trixie { width:34px; height:34px; object-fit:contain; }
+    .tab.active { border-bottom-color:var(--accent-dark); }
+    .tab:hover { color:var(--accent-dark); }
+    .card-item,.box-tile,.seller-card,.guide-card,.question-form,.question-list,.account-card { transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease; }
+    .card-item:hover,.box-tile:hover { border-color:#b9def3; box-shadow:0 10px 25px #337ba51a; transform:translateY(-3px); }
+    .card-image { background:linear-gradient(145deg,#edf8ff,#e4f3fc); }
+    .card-image img { transition:transform .35s cubic-bezier(.2,.75,.25,1); }
+    .card-image:hover img:not(.land) { transform:scale(1.045); }
+    .card-image img.land:hover { transform:translate(-50%,-50%) rotate(90deg) scale(1.045); }
+    .heart { display:grid; place-items:center; background:var(--surface); color:#8da5b6; transition:transform .18s,color .18s,background .18s,border-color .18s; }
+    .heart:hover { transform:scale(1.1); border-color:#f1a2b9; }
+    .heart.active { border-color:#ffd2df; background:#fff0f5; color:#e65e89; animation:heart-pop .32s cubic-bezier(.2,.8,.25,1.5); }
+    @keyframes heart-pop { 50% { transform:scale(1.32); } }
+    .card-rarity,.seller-tag,.meta-pill,.tag { border-radius:8px; }
+    .meta-pill,.box-list,.thread-entry,.disabled-note { background:var(--accent-soft); color:var(--accent-dark); }
+    .primary-button { background:var(--accent-dark); }
+    .primary-button:hover { background:#1f699b; }
+    .control:focus { border-color:#75b7e0; box-shadow:0 0 0 3px #62a9dc27; }
+    .empty-state { border-color:#cfe4f2; background:var(--surface); }
+    #zoom { max-width:min(94vw,1000px); max-height:94vh; padding:18px; border:1px solid #ffffff40; border-radius:20px; background:color-mix(in srgb,var(--surface) 94%,transparent); box-shadow:0 25px 90px #081e2b77; cursor:zoom-out; animation:zoom-in .2s ease-out; }
+    #zoom::backdrop { background:#102b3cbd; backdrop-filter:blur(6px); }
+    #zoom img { display:block; max-width:min(88vw,960px); max-height:88vh; object-fit:contain; border-radius:10px; }
+    @keyframes zoom-in { from { opacity:0; transform:scale(.95); } to { opacity:1; transform:scale(1); } }
+    :root[data-theme="dark"] { color-scheme:dark; --paper:#101b27; --surface:#182635; --ink:#e5f2fa; --muted:#9bb3c4; --line:#2b4052; --accent:#78bce8; --accent-dark:#79bcea; --accent-soft:#20394d; }
+    :root[data-theme="dark"] body { background:radial-gradient(ellipse at 15% 0%,#1a3448 0%,var(--paper) 48%); }
+    :root[data-theme="dark"] .welcome-card { border-color:#31536c; background:linear-gradient(112deg,#1c3446,#1b2d3c 66%,#243f54); }
+    :root[data-theme="dark"] .welcome-copy h2 { color:#d7eeff; }
+    :root[data-theme="dark"] .welcome-copy p,:root[data-theme="dark"] .welcome-kicker { color:#a2cce7; }
+    :root[data-theme="dark"] .heart.active { border-color:#713f53; background:#432d3a; color:#ff8eae; }
+    :root[data-theme="dark"] .card-image,:root[data-theme="dark"] .box-logo { background:#203243; }
+    :root[data-theme="dark"] .card-image img,:root[data-theme="dark"] .box-logo img { background:#fff; }
+    :root[data-theme="dark"] .community-link:hover { background:var(--accent-soft); }
+    :root[data-theme="dark"] .notice { border-color:#655638; background:#332e22; color:#e4d6ac; }
+    :root[data-theme="dark"] .seller-avatar { background:#283b4b; color:#c5dbea; }
+    :root[data-theme="dark"] .tag.bad { background:#482d35; color:#ffb4be; }
+    :root[data-theme="dark"] .control,:root[data-theme="dark"] .sort-direction,:root[data-theme="dark"] .quantity button,:root[data-theme="dark"] .pagination button,:root[data-theme="dark"] .subtab,:root[data-theme="dark"] .soft-button { border-color:var(--line); background:var(--surface); color:var(--ink); }
+    :root[data-theme="dark"] .subtab.active { border-color:#426989; background:#233e53; color:#c6e7fb; }
+    :root[data-theme="dark"] .empty-icon,:root[data-theme="dark"] .seller-tag { background:var(--accent-soft); color:#a9d9f8; }
+    @media (max-width:560px) {
+      .header-actions { gap:6px; }
+      .theme-toggle { width:40px; justify-content:center; padding:0; }
+      .theme-label { display:none; }
+      .welcome-card { min-height:158px; margin-bottom:24px; padding:23px 20px; }
+      .welcome-copy { max-width:calc(100% - 82px); }
+      .welcome-copy p { font-size:12px; }
+      .welcome-trixie { right:4px; width:120px; height:128px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
   </style>
 </head>
 <body>
@@ -212,15 +275,18 @@
     <header>
       <div class="topline">
         <div class="brand">
-          <div class="mark" aria-hidden="true">✦</div>
+          <div class="mark" aria-hidden="true"><img src="assets/trixie-mini.png" alt="" class="brand-trixie"></div>
           <div class="brand-copy"><p class="eyebrow">My Little Pony · Kayou</p><h1>Lixie</h1></div>
         </div>
+        <div class="header-actions">
+        <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Ativar modo escuro"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Modo escuro</span></button>
         <div class="community">
           <button class="community-toggle" id="communityToggle" aria-expanded="false" aria-controls="communityMenu">Comunidade <span aria-hidden="true">⌄</span></button>
           <div class="community-menu" id="communityMenu" hidden>
             <button class="community-link" data-community="Discord">Discord</button>
             <button class="community-link" data-community="WhatsApp">WhatsApp</button>
           </div>
+        </div>
         </div>
       </div>
       <nav aria-label="Navegação principal">
@@ -236,7 +302,7 @@
     </header>
 
     <main>
-      <section class="page active" id="precos"><div class="page-heading"><h2>Cartas</h2></div><div data-view="precos"></div></section>
+      <section class="page active" id="precos"><div class="welcome-card"><div class="welcome-copy"><span class="welcome-kicker">✦ um cantinho mágico ✦</span><h2>Bem-vinda ao mundo das cartas!</h2><p>Explore o catálogo, encontre suas favoritas e guarde cada descoberta.</p></div><img src="assets/trixie-portrait.png" alt="Trixie, a grande e poderosa, com sua capa mágica" class="welcome-trixie"></div><div class="page-heading"><h2>Cartas</h2><p>Um toque no coração salva sua carta na lista de desejos.</p></div><div data-view="precos"></div></section>
 
       <section class="page" id="boxes"><div class="page-heading"><h2>Boxes</h2></div>
         <div id="boxList"></div>
@@ -278,6 +344,14 @@
     <footer>Catálogo de My Little Pony Kayou · Cartas e códigos: <a href="https://cardatlas.com.br/collections/my-little-pony" target="_blank" rel="noreferrer" style="color:inherit">CardAtlas</a></footer>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <dialog id="zoom" onclick="this.close()"><img alt=""></dialog><script src="config.js"></script><script src="catalog.js"></script><script src="boxes.js"></script><script type="module" src="app.js"></script>
+  <dialog id="zoom" onclick="this.close()"><img alt=""></dialog>
+  <script>
+    (()=>{
+      const root=document.documentElement,button=document.getElementById('themeToggle'),meta=document.querySelector('meta[name="theme-color"]');
+      const update=()=>{const dark=root.dataset.theme==='dark';button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo escuro');button.querySelector('.theme-icon').textContent=dark?'☀':'☾';button.querySelector('.theme-label').textContent=dark?'Modo claro':'Modo escuro';meta.content=dark?'#101b27':'#f3faff'};
+      update();button.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('lixie-theme',dark?'dark':'light')}catch{}update()});
+    })();
+  </script>
+  <script src="config.js"></script><script src="catalog.js"></script><script src="boxes.js"></script><script type="module" src="app.js"></script>
 </body>
 </html>
