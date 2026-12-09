@@ -24,12 +24,13 @@ const fx=k=>String(k).replace('HY06-PRT-','HY06-PTR-'), oldk=k=>String(k).replac
 const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):k;
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
-const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR CR XR AR OR BP SC SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
-const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
-const rarityLevel=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=32?3:4;return r.includes('◇')?Math.min(4,n+1):n};
+const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
+const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);if(b=='SC')return RARITY_ORDER.indexOf('ZR')+.25+(r.includes('◇')?.5:0);return (i<0?1000:i)+(b!=r?.5:0)};
+const rarityLevel=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return r.includes('◇')?Math.min(4,n+1):n};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
-const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:{},boxes:{},names:{}};
+const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
+const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
 const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
@@ -87,7 +88,7 @@ function draw(v){
   L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
-    return `<article class="card-item" data-code="${code}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
+    return `<article class="card-item" data-code="${code}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${code}</div><div class="card-body">
     <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(c.boxes[0])}</span>`}</div>
@@ -424,7 +425,7 @@ async function textAct(b,act){
     if(act=='txtedit'){
       const el=b.closest('[data-key]'),key=el.dataset.key,cur=S.txt[key]??el.dataset.def;
       const r=await textDlg({head:'Editar texto',body:cur,extra:'Restaurar padrão',hint:'Deixe vazio para apagar o texto.'});if(!r)return;
-      if(r.extra){await saveTxt({[key]:F.deleteField()});delete S.txt[key]}else{await saveTxt({[key]:r.body});S.txt[key]=r.body}
+      if(r.extra){await saveTxt({[key]:F.deleteField()});delete S.txt[key]}else{await saveTxt({[key]:r.body});S.txt[key]=r.body}cacheText();
       return drawTexts();
     }
     const page=b.dataset.page,i=+b.dataset.i,L=[...(S.txt[page+'_blocos']||[])];
@@ -432,7 +433,7 @@ async function textAct(b,act){
     else if(act=='blocoedit'){const x=L[i],r=await textDlg({head:'Editar texto',showTitle:true,title:x.t,body:x.p,extra:'Apagar'});if(!r)return;if(r.extra)L.splice(i,1);else L[i]={t:r.title,p:r.body}}
     else if(act=='blocodel'){if(!confirm('Apagar este texto?'))return;L.splice(i,1)}
     else if(act=='blocomove'){const j=i+ +b.dataset.d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
-    await saveTxt({[page+'_blocos']:L});S.txt[page+'_blocos']=L;drawBlocks();
+    await saveTxt({[page+'_blocos']:L});S.txt[page+'_blocos']=L;cacheText();drawBlocks();
   }catch(err){console.error(err);toast('Não foi possível salvar.')}
 }
 const numOrText=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
@@ -455,7 +456,7 @@ async function editWelcome(){
   const values=await fieldsDlg('Editar banner',fields.map(f=>({label:f.label,cur:S.txt[f.key]??f.def,def:f.def})), 'O texto padrão restaura esse campo. Para a imagem, use o botão “Trocar imagem”.');
   if(!values)return;
   const update={};fields.forEach((f,i)=>update[f.key]=values[i]===f.def?F.deleteField():values[i]);
-  try{await saveTxt(update);fields.forEach((f,i)=>values[i]===f.def?delete S.txt[f.key]:S.txt[f.key]=values[i]);updateWelcome();toast('Banner atualizado.')}
+  try{await saveTxt(update);fields.forEach((f,i)=>values[i]===f.def?delete S.txt[f.key]:S.txt[f.key]=values[i]);cacheText();updateWelcome();toast('Banner atualizado.')}
   catch(err){console.error(err);toast('Não foi possível salvar o banner.')}
 }
 async function saveWelcomeImage(file){
@@ -465,25 +466,25 @@ async function saveWelcomeImage(file){
     const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
     canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
     const image=canvas.toDataURL('image/png');if(image.length>900000)return toast('Essa imagem é grande demais. Escolha um PNG menor.');
-    await saveTxt({hero_image:image});S.txt.hero_image=image;updateWelcome();toast('Imagem do banner atualizada.');
+    await saveTxt({hero_image:image});S.txt.hero_image=image;cacheText();updateWelcome();toast('Imagem do banner atualizada.');
   }catch(err){console.error(err);toast('Não foi possível salvar essa imagem.')}
 }
 async function resetWelcomeImage(){
   if(!S.admin||!db)return;
-  try{await saveTxt({hero_image:F.deleteField()});delete S.txt.hero_image;updateWelcome();toast('Imagem original restaurada.')}
+  try{await saveTxt({hero_image:F.deleteField()});delete S.txt.hero_image;cacheText();updateWelcome();toast('Imagem original restaurada.')}
   catch(err){console.error(err);toast('Não foi possível restaurar a imagem.')}
 }
 async function setWelcomeVisibility(visible){
   if(!S.admin||!db)return;
   const toggle=$('#welcomeVisibility');
-  try{await saveTxt({hero_visible:visible});S.txt.hero_visible=visible;updateWelcome();toast(visible?'Banner visível para visitantes.':'Banner oculto para visitantes.')}
+  try{await saveTxt({hero_visible:visible});S.txt.hero_visible=visible;cacheText();updateWelcome();toast(visible?'Banner visível para visitantes.':'Banner oculto para visitantes.')}
   catch(err){console.error(err);toggle.checked=!visible;toast('Não foi possível alterar a visibilidade.')}
 }
 async function saveFields(prefix,fields,vals){
   const o={},loc=[];
   fields.forEach((f,i)=>{const k=prefix+f.key,raw=vals[i];
     if(raw===''||raw==f.def){o[k]=F.deleteField();loc.push([k])}else{const v=raw=='-'?'':raw;o[k]=v;loc.push([k,v])}});
-  await saveTxt(o);loc.forEach(([k,v])=>v===undefined?delete S.txt[k]:S.txt[k]=v);
+  await saveTxt(o);loc.forEach(([k,v])=>v===undefined?delete S.txt[k]:S.txt[k]=v);cacheText();
 }
 async function patchBox(b,fn){
   const k=boxKey(b),I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},val={...I,pull:{...(I.pull||{})}};
@@ -508,7 +509,7 @@ async function miscAct(btn,act){
   if(!S.admin||!db)return;
   try{
     if(act=='grupoedit'){const g=btn.dataset.g,key='grupo_'+slug(g),def=GRUPOS[g]||g,t=prompt('Nome do grupo — vazio volta ao padrão',S.txt[key]??def);if(t===null)return;const x=t.trim();
-      if(!x||x==def){await saveTxt({[key]:F.deleteField()});delete S.txt[key]}else{await saveTxt({[key]:x});S.txt[key]=x}drawBoxes()}
+      if(!x||x==def){await saveTxt({[key]:F.deleteField()});delete S.txt[key]}else{await saveTxt({[key]:x});S.txt[key]=x}cacheText();drawBoxes()}
     else if(act=='rodapeedit'){const ft=document.querySelector('footer'),ln=ft.querySelector('a');
       const F2=[{key:'rodape',def:ft.dataset.def,label:'Texto do rodapé'},{key:'rodape_link',def:ln?.dataset.def||'',label:'Nome do link'},{key:'rodape_url',def:ln?.dataset.url||'',label:'Endereço do link (https://…)'}]
         .map(f=>({...f,cur:S.txt[f.key]??f.def})),v=await fieldsDlg('Rodapé',F2,'Vazio = padrão. Digite - para apagar o item.');if(!v)return;
@@ -568,7 +569,7 @@ if(FIREBASE.apiKey){
   F.onSnapshot(F.collection(db,'coracoes'),s=>{s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})});F.onSnapshot(F.collection(db,'precos'),s=>{s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
-  F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};updateWelcome();drawTexts();drawBlocks()});
+  F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()});
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();

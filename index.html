@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3faff">
   <title>Lixie — My Little Pony Kayou</title>
-  <script>try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
+  <script>
+    try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
+    try{const x=JSON.parse(localStorage.getItem('lixie-text-cache-v1')||'null');if(x&&typeof x==='object'&&!Array.isArray(x)){window.__LIXIE_TEXT_CACHE__=x;document.documentElement.classList.add('text-cache-pending')}}catch{}
+  </script>
   <style>
     :root {
       color-scheme: light;
@@ -21,6 +24,7 @@
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
+    html.text-cache-pending body { visibility:hidden; }
     body { margin: 0; color: var(--ink); background: var(--paper); transition: background .25s, color .25s; }
     button, input, select { font: inherit; }
     button { color: inherit; }
@@ -158,8 +162,11 @@
     .card-item[data-rarity-level="3"] { --rarity-color:#9c70e3; border-color:color-mix(in srgb,#9c70e3 78%,var(--line)); box-shadow:0 3px 16px #9c70e329; }
     .card-item[data-rarity-level="4"] { --rarity-color:#efaa42; border:2px solid color-mix(in srgb,#efaa42 88%,var(--line)); box-shadow:0 0 0 1px #efaa4270,0 5px 22px #efaa4242,inset 0 0 0 1px #efaa4230; }
     .card-item[data-rarity-level="4"] .card-rarity { background:linear-gradient(110deg,#fff0bf,#ffe3e8); color:#8a4a19; border-color:#edbd63; }
+    .card-item[data-rarity="SC"] { --rarity-color:#c35fda; border-width:2px; box-shadow:0 0 0 1px #c35fda50,0 4px 18px #c35fda32; }
+    .card-item[data-rarity="SC"] .card-rarity { background:linear-gradient(110deg,#f4e5ff,#fbe3f4); color:#783d91; border-color:#c884dc; }
     .card-item[data-rarity-level]:hover { border-color:var(--rarity-color); box-shadow:0 0 0 1px color-mix(in srgb,var(--rarity-color) 45%,transparent),0 9px 24px color-mix(in srgb,var(--rarity-color) 28%,transparent); }
     :root[data-theme="dark"] .card-item[data-rarity-level="4"] .card-rarity { background:linear-gradient(110deg,#604c28,#57313d); color:#ffe3a0; border-color:#c18b3b; }
+    :root[data-theme="dark"] .card-item[data-rarity="SC"] .card-rarity { background:linear-gradient(110deg,#402b52,#4e2e4c); color:#f0c8ff; border-color:#995db0; }
     :root[data-theme="dark"] .welcome-editor-bar,:root[data-theme="dark"] .welcome-visibility { background:var(--surface); border-color:var(--line); color:var(--ink); }
     footer { padding: 20px 0 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
     @media (max-width: 800px) { .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .field.search { grid-column: 1 / -1; } .sort-direction { width: max-content; } }
@@ -391,11 +398,29 @@
   <dialog id="zoom" onclick="this.close()"><img alt=""></dialog>
   <script>
     (()=>{
+      const cached=window.__LIXIE_TEXT_CACHE__;
+      if(cached){
+        document.querySelectorAll('nav .tab[data-page]:not(#accountTab)').forEach(tab=>{if(tab.dataset.def==null)tab.dataset.def=tab.textContent;const value=cached['tab_'+tab.dataset.page];if(typeof value==='string')tab.textContent=value});
+        document.querySelectorAll('.page').forEach(page=>page.querySelectorAll('.page-heading h2,.page-heading p,.empty-state h3,.empty-state p,#boxDetail > h3').forEach((el,i)=>{if(el.dataset.def==null)el.dataset.def=el.textContent;const value=cached[`${page.id}_${el.tagName.toLowerCase()}${i}`];if(typeof value==='string')el.textContent=value}));
+        const footer=document.querySelector('footer'),footerText=[...footer.childNodes].find(node=>node.nodeType===3),link=footer.querySelector('a');
+        if(footerText){if(footer.dataset.def==null)footer.dataset.def=footerText.textContent.trim();footerText.textContent=(cached.rodape??footer.dataset.def)+' '}
+        if(link){if(link.dataset.def==null){link.dataset.def=link.textContent;link.dataset.url=link.getAttribute('href')}link.textContent=cached.rodape_link??link.dataset.def;const url=cached.rodape_url??link.dataset.url;link.href=/^https?:\/\//i.test(url)?url:link.dataset.url;link.hidden=!link.textContent||!url}
+        document.getElementById('welcomeKicker').textContent=cached.hero_kicker??'✦ um cantinho mágico ✦';
+        document.getElementById('welcomeTitle').textContent=cached.hero_title??'Bem-vinda ao mundo das cartas!';
+        document.getElementById('welcomeDescription').textContent=cached.hero_desc??'Explore o catálogo, encontre suas favoritas e guarde cada descoberta.';
+        const heroImage=document.getElementById('welcomeImage');heroImage.src=cached.hero_image||'assets/trixie-portrait.png';heroImage.alt=cached.hero_alt??'Trixie, a grande e poderosa, com sua capa mágica';
+        document.getElementById('welcomeCard').hidden=cached.hero_visible===false;
+      }
+      document.documentElement.classList.remove('text-cache-pending');
+    })();
+  </script>
+  <script>
+    (()=>{
       const root=document.documentElement,button=document.getElementById('themeToggle'),meta=document.querySelector('meta[name="theme-color"]');
       const update=()=>{const dark=root.dataset.theme==='dark';button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo escuro');button.querySelector('.theme-icon').textContent=dark?'☀':'☾';button.querySelector('.theme-label').textContent=dark?'Modo claro':'Modo escuro';meta.content=dark?'#101b27':'#f3faff'};
       update();button.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('lixie-theme',dark?'dark':'light')}catch{}update()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-rarity-banner4"></script>
+  <script src="config.js"></script><script src="catalog.js"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-text-cache-rarity7"></script>
 </body>
 </html>
