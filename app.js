@@ -5,12 +5,12 @@ const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const id=c=>encodeURIComponent(c);
 
 /* catálogo sem duplicadas: uma carta por código, com todas as boxes */
-const cards=new Map(), boxes=[];let box;
+const cards=new Map(), boxes=[], meta={};let box;
 for(const l of RAW.split('\n').map(x=>x.trim())){
   const p=l.split('|');
   const add=(r,code,n)=>{n=n.trim().replace(/^\$(\d+)$/,(m,i)=>PONY_TOKENS[i]||m);
     const k=cards.get(code)||{code,r,n,boxes:[]};if(!k.boxes.includes(box))k.boxes.push(box);cards.set(code,k)};
-  if(p[0]=='@SET')boxes.push(box=p[1]);
+  if(p[0]=='@SET'){boxes.push(box=p[1]);meta[box]={date:p[2],group:p[3]}}
   else if(p[0]=='B')p.slice(6).join('|').split(';').forEach((n,i)=>add(p[1],p[2]+String((+p[3]||1)+i).padStart(+p[4]||0,'0')+(p[5]||''),n));
   else if(p[0]=='I')add(p[1],p[2],p.slice(3).join('|'));
 }
@@ -28,12 +28,12 @@ const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{cons
 const trend=c=>{const x=S.prices[id(c.code)];return !x||x.p==x.ant?['flat','—','Estável']:x.p>x.ant?['up','↑','Subindo']:['down','↓','Descendo']};
 
 /* telas de cartas: Preços, Checklist e Lista de Desejos */
-const views=['precos','checklist','desejos'];
+const views=['precos','checklist','desejos','boxcards'];
 function setup(v){
   const f=S.f[v]={q:'',box:'',r:'',sort:'',st:'',n:60}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
   const sorts=[['char','Personagem'],...(v=='checklist'?[['qty','Quantidade']]:[['hi','Maior preço'],['lo','Menor preço'],['love','Mais corações']])];
-  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${sel('sort','Ordem da box',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
+  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${sel('sort',v=='boxcards'?'Por raridade':'Ordem da box',sorts)}${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
   <div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button></div>`;
   el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
     if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
@@ -43,12 +43,12 @@ function setup(v){
 function draw(v){
   const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
   el.querySelector('.tools').innerHTML=S.admin&&v!='desejos'?`<button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar'}</button><label class="subtab">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>`:'';
-  if(v!='precos'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
+  if(v!='precos'&&v!='boxcards'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
   const terms=norm(f.q).split(' ').filter(Boolean);
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
     return (v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
     &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
-  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),hi:(a,b)=>price(b)-price(a),lo:(a,b)=>price(a)-price(b),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort];
+  const by={char:(a,b)=>rank(a)-rank(b),qty:(a,b)=>(S.own[b.code]||0)-(S.own[a.code]||0),hi:(a,b)=>price(b)-price(a),lo:(a,b)=>price(a)-price(b),love:(a,b)=>(S.hearts[id(b.code)]||0)-(S.hearts[id(a.code)]||0)}[f.sort]||(v=='boxcards'?(a,b)=>rarRank(a.r)-rarRank(b.r):null);
   if(by)L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const [cls,ar,tx]=trend(c), q=S.own[c.code]||0, code=esc(c.code);
@@ -61,7 +61,7 @@ function draw(v){
   el.querySelector('.pagination').hidden=L.length<=f.n;
   grid.querySelectorAll('.card-item').forEach(a=>io.observe(a));
 }
-const redraw=()=>views.forEach(draw);
+const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
 
 /* imagens: mesmo esquema do site pessoal (reduz, salva no Firestore, carrega só na tela) */
 const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
@@ -72,18 +72,20 @@ const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)
 async function shrink(file){const im=await createImageBitmap(file),c=document.createElement('canvas');c.width=Math.min(420,im.width);c.height=Math.round(im.height*c.width/im.width);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
 async function upload(files,forced){
-  const key=s=>s.toUpperCase().replace(/[^A-Z0-9◇?]/g,''), map=new Map(all.map(c=>[key(c.code),c.code]));let ok=0;const bad=[];
+  const key=s=>s.toUpperCase().replace(/[^A-Z0-9◇?]/g,''), map=new Map([...all.map(c=>[key(c.code),c.code]),...boxes.map(b=>[key(boxKey(b)),boxKey(b)])]);let ok=0;const bad=[];
   for(const f of files){const code=forced||map.get(key(f.name.replace(/\.[^.]+$/,'')));
     try{if(!code)throw 0;const k=id(code),img=await shrink(f),t=Date.now(),b=F.writeBatch(db);
       b.set(F.doc(db,'imagens',k),{img});b.set(F.doc(db,'meta','fotos'),{[k]:t},{merge:true});await b.commit();S.cache[k]=img;S.fotos[k]=t;toast(`Enviando ${++ok}/${files.length}`)}
     catch(e){bad.push(f.name)}}
-  redraw();toast(`${ok} salvas`+(bad.length?` · falharam: ${bad.slice(0,3).join(', ')}`:''));
+  redraw();drawBoxes();toast(`${ok} salvas`+(bad.length?` · falharam: ${bad.slice(0,3).join(', ')}`:''));
 }
 document.addEventListener('change',e=>{if(e.target.matches('[data-bulk]'))upload([...e.target.files])});
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
-  if(act=='edit'){S.edit=!S.edit;return redraw()}
+  if(act=='edit'){S.edit=!S.edit;redraw();drawBoxes();return}
+  if(act=='boxlogo'){if(!S.admin)return;const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],b.dataset.key);i.click();return}
+  if(act=='del'){return apagarPergunta(b)}
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
     if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
@@ -98,6 +100,42 @@ document.addEventListener('click',async e=>{
     await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q:S.own});
   }catch(err){console.error(err);b.disabled=false;toast('Não foi possível salvar.')}
 });
+
+/* aba Boxes: logo, pull rate, pacotes e cartas de cada box (dados em boxes.js) */
+const slug=b=>b.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), boxKey=b=>'box-'+slug(b);
+const GRUPOS={'Main':'Brilliant-Bright Moon','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
+const boxCount={};all.forEach(c=>c.boxes.forEach(b=>boxCount[b]=(boxCount[b]||0)+1));
+const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;logoIO.unobserve(e.target);
+  const k=e.target.dataset.logo;
+  try{if(S.fotos[k]&&!S.cache[k]&&db)S.cache[k]=(await F.getDoc(F.doc(db,'imagens',k))).data()?.img}catch{}
+  const im=new Image();im.alt='';im.onload=()=>e.target.append(im);im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'300px'});
+function drawBoxes(){
+  const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit;
+  const tools=S.admin?`<div class="chips tools"><button class="subtab ${S.edit?'active':''}" data-act="edit">✏️ ${S.edit?'Pronto':'Editar logos'}</button><label class="subtab">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
+  el.innerHTML=tools+[...new Set(boxes.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(GRUPOS[g]||g)}</h3><div class="box-grid">`
+    +boxes.filter(b=>meta[b].group==g).map(b=>`<div class="box-tile" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div class="box-name">${esc(b)}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
+  el.querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
+}
+function boxInfo(b){
+  const I=(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, cnt={};
+  all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
+  const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
+  const val=v=>v==null||v===''?'—':esc(v);
+  $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div><h3>${esc(b)}</h3><p class="muted">${esc(M.date)} · ${esc(GRUPOS[M.group]||M.group)}</p>
+    <div class="box-stats"><div><b>${val(I.pacotes)}</b><span>pacotes por box</span></div><div><b>${val(I.cartas)}</b><span>cartas por pacote</span></div><div><b>${boxCount[b]||0}</b><span>cartas diferentes</span></div></div>${I.nota?`<p class="muted">${esc(I.nota)}</p>`:''}</div></div>
+    <h3>Pull rate</h3>${Object.keys(got).length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
+    <div class="table-wrap"><table class="pull-table"><thead><tr><th>Raridade</th><th>Pull rate</th><th>Cartas na box</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
+}
+function openBox(b){
+  const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.sort='';f.n=60;
+  el.querySelector('[data-k=q]').value='';el.querySelector('[data-k=sort]').value='';
+  el.querySelector('[data-k=r]').innerHTML=rarOpts(rarsOf(b),'');
+  const bs=el.querySelector('[data-k=box]');bs.value=b;bs.hidden=true;
+  $('#boxList').hidden=true;$('#boxDetail').hidden=false;boxInfo(b);draw('boxcards');scrollTo(0,0);
+}
+$('#boxList').onclick=e=>{if(e.target.closest('[data-act],[data-bulk],label'))return;const t=e.target.closest('[data-box]');if(t)openBox(t.dataset.box)};
+$('#boxBack').onclick=()=>{S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false};
 
 /* conta */
 function account(first=false){
@@ -117,20 +155,52 @@ function account(first=false){
       else await(first?A.createUserWithEmailAndPassword:A.signInWithEmailAndPassword)(auth,mail,d.p)}
     catch(x){toast(x.code=='auth/email-already-in-use'?'Esse usuário já existe':'Usuário ou senha incorretos, ou sem conexão')}};
 }
-async function users(){
-  const s=await F.getDocs(F.collection(db,'usuarios'));
-  $('#users').innerHTML='<h3>Quem vai para a Loja</h3>'+s.docs.map(d=>`<p><label><input type="checkbox" value="${d.id}" ${d.data().loja?'checked':''}> ${esc(d.data().nome)}</label></p>`).join('');
-  $('#users').onchange=async e=>{await F.updateDoc(F.doc(db,'usuarios',e.target.value),{loja:e.target.checked});sellers()};
+function users(){
+  $('#users').innerHTML='<h3>Usuários</h3><input class="control" id="usq" placeholder="Pesquisar usuário (começo do nome)" autocomplete="off"><div id="usr"></div>';
+  let t;$('#usq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>findUsers(e.target.value),300)};
+  $('#usr').onclick=userAction;
 }
-async function sellers(){const s=await F.getDocs(F.query(F.collection(db,'usuarios'),F.where('loja','==',true)));
-  $('#sellers').innerHTML=s.docs.map(d=>`<div class="seller-card">${esc(d.data().nome)}</div>`).join('')}
+async function findUsers(q){
+  const out=$('#usr');q=q.trim().toLowerCase();if(!out)return;
+  if(!q){out.innerHTML='';return}
+  out.innerHTML='<p>Buscando…</p>';
+  try{
+    const [s,b]=await Promise.all([F.getDocs(F.query(F.collection(db,'usuarios'),F.where('nome','>=',q),F.where('nome','<=',q+'\uf8ff'),F.limit(10))),F.getDocs(F.collection(db,'banidos'))]);
+    const ban=new Set(b.docs.map(d=>d.id));
+    out.innerHTML=s.docs.map(d=>{const u=d.data(),me=d.id==S.user.uid,bn=ban.has(d.id);
+      return `<div class="user-row" data-uid="${esc(d.id)}" data-loja="${u.loja?1:0}" data-ban="${bn?1:0}"><b>${esc(u.nome)}</b>${bn?' <span class="tag bad">banido</span>':''}${u.loja?' <span class="tag">na loja</span>':''}${me?' <span class="tag">você</span>':''}
+      <div class="user-actions"><button class="soft-button" data-u="loja">${u.loja?'Remover da loja':'Adicionar à loja'}</button>${me?'':`<button class="soft-button" data-u="ban">${bn?'Desbanir':'Banir'}</button><button class="soft-button danger" data-u="del">Excluir</button>`}</div></div>`}).join('')||'<p>Nenhum usuário encontrado.</p>';
+  }catch(e){console.error(e);out.innerHTML='<p>Não foi possível buscar.</p>'}
+}
+async function userAction(e){
+  const bt=e.target.closest('[data-u]');if(!bt)return;
+  const row=bt.closest('.user-row'),uid=row.dataset.uid,nome=row.querySelector('b').textContent,act=bt.dataset.u;
+  try{
+    if(act=='loja')await F.updateDoc(F.doc(db,'usuarios',uid),{loja:row.dataset.loja!='1'});
+    else if(act=='ban'){
+      if(row.dataset.ban=='1')await F.deleteDoc(F.doc(db,'banidos',uid));
+      else{if(!confirm(`Banir ${nome}?`))return;await F.setDoc(F.doc(db,'banidos',uid),{nome,t:F.serverTimestamp()})}}
+    else if(act=='del'){
+      if(!confirm(`Excluir ${nome}? O perfil e a coleção dele são apagados e a conta fica bloqueada.`))return;
+      const w=F.writeBatch(db);w.delete(F.doc(db,'usuarios',uid));w.delete(F.doc(db,'colecoes',uid));w.set(F.doc(db,'banidos',uid),{nome,excluido:true,t:F.serverTimestamp()});await w.commit()}
+    toast('Pronto.');findUsers($('#usq').value);
+  }catch(err){console.error(err);toast('Não foi possível concluir.')}
+}
+async function sellers(){const el=$('#sellers');if(!el)return;const s=await F.getDocs(F.query(F.collection(db,'usuarios'),F.where('loja','==',true)));
+  el.innerHTML=s.docs.map(d=>`<div class="seller-card">${esc(d.data().nome)}</div>`).join('')}
+async function apagarPergunta(b){
+  if(!confirm('Apagar esta pergunta e todas as respostas?'))return;
+  try{const id=b.dataset.id,rs=await F.getDocs(F.collection(db,'perguntas',id,'respostas'));
+    await Promise.all(rs.docs.map(r=>F.deleteDoc(r.ref)));await F.deleteDoc(F.doc(db,'perguntas',id));toast('Pergunta apagada.');qa()}
+  catch(err){console.error(err);toast('Não foi possível apagar.')}
+}
 
 /* perguntas: 1 por hora (conferido pelas regras); respostas sem limite */
 async function qa(){
   const el=$('#qa');if(!S.user){el.innerHTML='<p>Conectando…</p>';return}
   const s=await F.getDocs(F.query(F.collection(db,'perguntas'),F.orderBy('t','desc'),F.limit(50)));
-  el.innerHTML=(S.user.anon?`<input class="control" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:'')+`<form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Sua pergunta (uma por hora)"></textarea><button class="primary-button">Perguntar</button></form>`
-    +s.docs.map(d=>`<div class="question-row"><h4>${esc(d.data().nome)}${d.data().adm?' · admin':''}</h4><p>${esc(d.data().texto)}</p><button data-q="${d.id}">Ver respostas / responder</button><div></div></div>`).join('');
+  el.innerHTML=(S.user.anon?`<input class="control" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:'')+`<form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Sua pergunta"></textarea><button class="primary-button">Perguntar</button></form>`
+    +s.docs.map(d=>`<div class="question-row"><h4>${esc(d.data().nome)}${d.data().adm?' · admin':''}</h4><p>${esc(d.data().texto)}</p><button data-q="${d.id}">Ver respostas / responder</button>${S.admin?` <button class="danger" data-act="del" data-id="${d.id}">Apagar</button>`:''}<div></div></div>`).join('');
   if($('#qnome'))$('#qnome').oninput=e=>S.nome=e.target.value;
   const msg=texto=>({texto,adm:S.admin,nome:S.user.anon?(S.nome?.trim()||'Anônimo'):S.user.nome,uid:S.user.uid,t:F.serverTimestamp()});
   $('#ask').onsubmit=async e=>{e.preventDefault();const w=F.writeBatch(db);w.set(F.doc(F.collection(db,'perguntas')),msg(e.target[0].value.trim()));w.set(F.doc(db,'limites',S.user.uid),{t:F.serverTimestamp()});
@@ -143,7 +213,7 @@ async function qa(){
 function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==p));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));if(p=='perguntas'&&db)qa()}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.page));
 $('#communityToggle').onclick=()=>$('#communityMenu').hidden=!$('#communityMenu').hidden;
-views.forEach(setup);redraw();account();
+views.forEach(setup);redraw();drawBoxes();account();
 
 if(FIREBASE.apiKey){
   const u='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
@@ -151,15 +221,17 @@ if(FIREBASE.apiKey){
   F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
   col('coracoes',(k,d)=>S.hearts[k]=d.n);col('precos',(k,d)=>S.prices[k]=d);
-  S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();sellers();
+  S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
     if(!x){account();redraw();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
-    {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);S.user={uid:x.uid,nome,anon};
+    {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
+      if(!anon&&(await F.getDoc(F.doc(db,'banidos',x.uid))).exists()){toast('Esta conta está bloqueada.');return A.signOut(auth)}
+      S.user={uid:x.uid,nome,anon};
       if(!anon){if(!(await F.getDoc(ref)).exists())await F.setDoc(ref,{nome,loja:false});
         S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
       S.own=(await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{};
       (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(d.data().code))}
-    account();redraw();qa();
+    account();redraw();drawBoxes();qa();
   });
 }
