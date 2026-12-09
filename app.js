@@ -75,7 +75,7 @@ const views=['checklist','desejos','boxcards'];
 function setup(v){
   const f=S.f[v]={q:'',box:'',r:'',st:'',n:60,by:'rar',dir:'asc'}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
-  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,b]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
+  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,boxDisplayName(b)]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
   <div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button><span class="page-count"></span></div>`;
   el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
     if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
@@ -109,7 +109,7 @@ function draw(v){
     return `<article class="card-item" data-code="${code}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${code}${v=='checklist'&&q?'<span class="owned-mark" aria-label="Carta na sua coleção">✓</span>':''}</div><div class="card-body">
     <div class="card-top"><span class="card-rarity">${esc(c.r)}</span>${v!='checklist'?`<button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button>`:''}</div>
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
-    <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(c.boxes[0])}</span>`}</div>
+    <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(boxDisplayName(x))}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
     :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}<br><small>♥ ${S.hearts[id(c.code)]||0}</small></p>`}</div></article>`}).join('');
   {const shown=Math.min(f.n,L.length),rest=L.length-shown,pg=el.querySelector('.pagination');
@@ -237,6 +237,7 @@ document.addEventListener('click',async e=>{
   if(act=='welcome-edit'){return editWelcome()}
   if(act=='welcome-image-reset'){return resetWelcomeImage()}
   if(act=='boxlogo'){if(!S.admin)return;const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],b.dataset.key);i.click();return}
+  if(act=='boxname'){return boxAct(b,act)}
   if(act=='del'){return apagarPergunta(b)}
   if(act=='bulkprice'){return bulkPrice(b.closest('[data-view]')?.dataset.view)}
   if(act=='export'){return exportar()}
@@ -272,6 +273,7 @@ document.addEventListener('click',async e=>{
 
 /* aba Boxes: logo, pull rate, pacotes e cartas de cada box (dados em boxes.js) */
 const slug=b=>b.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/,''), boxKey=b=>{const m=/^Moon Edition Box (\d+)$/.exec(b);return m?'box-brilliant-bright-moon-box-'+m[1]:'box-'+slug(b)};
+const boxDisplayName=b=>S.boxes[boxKey(b)]?.nome||b;
 const GRUPOS={'Main':'Moon Edition','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
 const boxCount={};all.forEach(c=>c.boxes.forEach(b=>boxCount[b]=(boxCount[b]||0)+1));
 const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;logoIO.unobserve(e.target);
@@ -282,7 +284,8 @@ function drawBoxes(){
   const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit;
   const tools=S.admin?`<div class="chips tools"><label class="soft-button">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
   el.innerHTML=tools+[...new Set(boxes.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(S.txt['grupo_'+slug(g)]??(GRUPOS[g]||g))}${pen('grupoedit',`data-g="${esc(g)}"`)}</h3><div class="box-grid">`
-    +boxes.filter(b=>meta[b].group==g).map(b=>`<div class="box-tile" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div class="box-name">${esc(b)}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
+    +boxes.filter(b=>meta[b].group==g).map(b=>`<div class="box-tile" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div class="box-name">${esc(boxDisplayName(b))}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxname" data-box="${esc(b)}">✏️ Nome</button> <button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
+  document.querySelectorAll('[data-k="box"] option').forEach(o=>{if(o.value)o.textContent=boxDisplayName(o.value)});
   el.querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 const LBL={pac:'pacotes por box',car:'cartas por pacote',dif:'cartas diferentes',pull:'Pull rate',rar:'Raridade',col:'Pull rate',cnt:'Cartas na box'};
@@ -292,7 +295,7 @@ function boxInfo(b){
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
   const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>{const a=pullOdds(got[x]),c=pullOdds(got[y]);return a!=null&&c!=null&&a!==c?c-a:a!=null&&c==null?-1:a==null&&c!=null?1:rarRank(x)-rarRank(y)||x.localeCompare(y)});
   const val=v=>v==null||v===''?'—':esc(v);
-  $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(b)}</span></div><div><h3>${esc(b)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
+  $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div><h3>${esc(boxDisplayName(b))}${pen('boxname',`data-box="${esc(b)}"`)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
     <div class="box-stats"><div><b>${val(I.pacotes)}${pen('boxfield','data-f="pacotes"')}</b><span>${lbl('pac')}</span></div><div><b>${val(I.cartas)}${pen('boxfield','data-f="cartas"')}</b><span>${lbl('car')}</span></div><div><b>${boxCount[b]||0}</b><span>${lbl('dif')}</span></div></div>
     ${I.nota||ed?`<p class="muted">${I.nota?esc(I.nota):'(sem observações)'}${pen('boxnota')}</p>`:''}${ed?'<button class="soft-button" data-act="boxedit" style="width:auto;padding:8px 12px;margin:8px 0">✏️ Editar tudo desta box de uma vez</button>':''}</div></div>
     <h3>${lbl('pull')}${pen('lblboxes')}</h3>${Object.keys(got).length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
@@ -302,13 +305,14 @@ function boxInfo(b){
 }
 function openBox(b){
   const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.by='rar';f.dir='asc';f.n=60;
+  history.pushState({lixie:true,page:'boxes',box:b},'',`#box/${encodeURIComponent(b)}`);
   el.querySelector('[data-k=q]').value='';
   el.querySelector('[data-k=r]').innerHTML=rarOpts(rarsOf(b),'');
   const bs=el.querySelector('[data-k=box]');bs.value=b;bs.hidden=true;
   $('#boxList').hidden=true;$('#boxDetail').hidden=false;boxInfo(b);draw('boxcards');scrollTo(0,0);
 }
 $('#boxList').onclick=e=>{if(e.target.closest('[data-act],[data-bulk],label'))return;const t=e.target.closest('[data-box]');if(t)openBox(t.dataset.box)};
-$('#boxBack').onclick=()=>{S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false};
+$('#boxBack').onclick=()=>{if(history.state?.lixie&&history.state.box)history.back();else go('boxes')};
 
 /* conta */
 function account(first=false){
@@ -521,9 +525,10 @@ async function patchBox(b,fn){
   await saveBox(k,val);S.boxes[k]=val;applyDates();drawBoxes();boxInfo(b);
 }
 async function boxAct(btn,act){
-  const b=S.f.boxcards.box;if(!S.admin||!db||!b)return;
+  const b=btn.dataset.box||S.f.boxcards.box;if(!S.admin||!db||!b)return;
   const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{};
   try{
+    if(act=='boxname'){const t=prompt('Nome da box — deixe vazio para voltar ao original',boxDisplayName(b));if(t===null)return;const name=t.trim();await patchBox(b,o=>{o.nome=name&&name!==b?name:undefined});toast('Nome da box atualizado.');return}
     if(act=='boxfield'){const f=btn.dataset.f,t=prompt(f=='pacotes'?'Pacotes por box':'Cartas por pacote',I[f]??'');if(t===null)return;const v=numOrText(t);await patchBox(b,o=>{o[f]=v})}
     else if(act=='boxnota'){const r=await textDlg({head:'Observações da box',body:I.nota||'',hint:'Deixe vazio para apagar o texto.'});if(!r)return;await patchBox(b,o=>{o.nota=r.body})}
     else if(act=='boxdate'){const t=prompt('Data da box (ex.: April 2026, 2026, April 12, 2024)',meta[b].date);if(t===null)return;const x=t.trim();await patchBox(b,o=>{o.data=x&&x!=dateOrig[b]?x:undefined});redraw()}
@@ -556,7 +561,8 @@ async function editBox(b){
   const rs=Object.keys(pull).sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
   let d=$('#boxDlg');if(!d){d=document.createElement('dialog');d.id='boxDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
   const ta=(id,rows,v)=>`<textarea class="control" id="${id}" rows="${rows}" style="height:auto;padding:10px">${esc(v)}</textarea>`;
-  d.innerHTML=`<div class="account-card" style="width:min(520px,92vw)"><h3>${esc(b)}</h3>
+  d.innerHTML=`<div class="account-card" style="width:min(520px,92vw)"><h3>${esc(boxDisplayName(b))}</h3>
+    <p class="muted">Nome da box</p><input class="control" id="beNome" value="${esc(I.nome||b)}">
     <p class="muted">Data da box</p><input class="control" id="beDate" value="${esc(meta[b].date)}">
     <p class="muted">Pacotes por box</p><input class="control" id="bePac" value="${esc(I.pacotes??'')}">
     <p class="muted">Cartas por pacote</p><input class="control" id="beCar" value="${esc(I.cartas??'')}">
@@ -570,7 +576,8 @@ async function editBox(b){
     catch(err){console.error(err);toast('Não foi possível restaurar.')}};
   $('#beOk').onclick=async()=>{
     const num=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
-    const val={},pc=num($('#bePac').value),cc=num($('#beCar').value),nt=$('#beNota').value.trim(),pl={},bad=[];
+    const val={},name=$('#beNome').value.trim(),pc=num($('#bePac').value),cc=num($('#beCar').value),nt=$('#beNota').value.trim(),pl={},bad=[];
+    if(name&&name!==b)val.nome=name;
     {const dt=$('#beDate').value.trim();if(dt&&dt!=dateOrig[b])val.data=dt}
     if(pc!==undefined)val.pacotes=pc;if(cc!==undefined)val.cartas=cc;
     for(const l of $('#bePull').value.split('\n')){if(!l.trim())continue;
@@ -584,21 +591,46 @@ async function editBox(b){
   d.showModal();
 }
 
-function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==p));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos')}
+function showPage(p){
+  const page=document.getElementById(p);if(!page)return;
+  S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;
+  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x===page));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));
+  if(p=='boxes')scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos');
+}
+function go(p){
+  const active=document.querySelector('.page.active')?.id;
+  const inBoxDetail=active==='boxes'&&!$('#boxDetail').hidden;
+  if(active===p&&!inBoxDetail)return;
+  showPage(p);history.pushState({lixie:true,page:p},'',`#${encodeURIComponent(p)}`);
+}
+history.replaceState({lixie:true,page:document.querySelector('.page.active')?.id||'boxes'},'',location.href);
+window.addEventListener('popstate',e=>{
+  if(!e.state?.lixie)return;
+  if(e.state.box){history.replaceState({lixie:true,page:'boxes'},'','#boxes');showPage('boxes');return}
+  showPage(e.state.page||'boxes');
+});
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.page));
-$('#communityToggle').onclick=()=>$('#communityMenu').hidden=!$('#communityMenu').hidden;
+const communityToggle=$('#communityToggle'),communityMenu=$('#communityMenu');
+const closeCommunity=()=>{communityMenu.hidden=true;communityToggle.setAttribute('aria-expanded','false')};
+communityToggle.onclick=()=>{communityMenu.hidden=!communityMenu.hidden;communityToggle.setAttribute('aria-expanded',String(!communityMenu.hidden))};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.community'))closeCommunity()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCommunity()});
 views.forEach(setup);redraw();drawBoxes();account();updateWelcome();drawTexts();drawBlocks();
 
 if(FIREBASE.apiKey){
+  const outage=()=>window.dispatchEvent(new Event('lixie:outage'));
+  const recovered=()=>window.dispatchEvent(new Event('lixie:recovered'));
+  try{
   const u='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
-  const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
-  F.onSnapshot(F.collection(db,'coracoes'),s=>{s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})});F.onSnapshot(F.collection(db,'precos'),s=>{s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})});
+  const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>fn(d.id,d.data()));redraw()},outage);
+  F.onSnapshot(F.collection(db,'coracoes'),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})},outage);F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
-  F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>{const saved=S.names[nk(c.code)]??c.o,fix=CARD_CHARACTER_NAMES[c.code];c.n=fix&&(/Peaks of Peril, S\.08, Ep\.23/i.test(saved)||/travel-map scene card 01/i.test(saved))?fix:saved});redraw()});
-  F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()});
-  F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
+  F.onSnapshot(F.doc(db,'meta','nomes'),s=>{if(!s.metadata.fromCache)recovered();S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>{const saved=S.names[nk(c.code)]??c.o,fix=CARD_CHARACTER_NAMES[c.code];c.n=fix&&(/Peaks of Peril, S\.08, Ep\.23/i.test(saved)||/travel-map scene card 01/i.test(saved))?fix:saved});redraw()},outage);
+  F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()},outage);
+  F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
@@ -610,5 +642,15 @@ if(FIREBASE.apiKey){
       S.own=Object.fromEntries(Object.entries((await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{}).map(([c,n])=>[fx(c),n]));
       (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(fx(d.data().code)))}
     account();redraw();drawBoxes();refreshAdmin();qa();
-  });
+  },outage);
+  }catch(err){console.error(err);outage()}
 }
+const outagePage=$('#outagePage');let backendOutage=false,outageRetry;
+const showOutage=()=>{if(outagePage)outagePage.hidden=false};
+const hideOutage=()=>{if(outagePage)outagePage.hidden=true};
+window.addEventListener('offline',()=>{clearTimeout(outageRetry);showOutage()});
+window.addEventListener('online',()=>{if(backendOutage)location.reload();else hideOutage()});
+window.addEventListener('lixie:outage',()=>{backendOutage=true;showOutage();if(navigator.onLine){clearTimeout(outageRetry);outageRetry=setTimeout(()=>location.reload(),45000)}});
+window.addEventListener('lixie:recovered',()=>{backendOutage=false;clearTimeout(outageRetry);if(navigator.onLine)hideOutage()});
+if(window.__LIXIE_BACKEND_DOWN__){backendOutage=true;showOutage();if(navigator.onLine)outageRetry=setTimeout(()=>location.reload(),45000)}
+if(!navigator.onLine)showOutage();

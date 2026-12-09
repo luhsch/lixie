@@ -28,6 +28,12 @@
     * { box-sizing: border-box; }
     html.text-cache-pending body { visibility:hidden; }
     body { margin: 0; color: var(--ink); background: var(--paper); transition: background .25s, color .25s; }
+    #outagePage { position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center; padding:24px; background:#f5f8fb; color:#263b4e; text-align:center; }
+    #outagePage[hidden] { display:none; }
+    #outagePage h1 { margin:0 0 10px; font-size:clamp(24px,5vw,36px); letter-spacing:-.04em; }
+    #outagePage p { margin:0; color:#607789; font-size:15px; line-height:1.6; }
+    :root[data-theme="dark"] #outagePage { background:#101b27; color:#e5f2fa; }
+    :root[data-theme="dark"] #outagePage p { color:#9bb3c4; }
     button, input, select { font: inherit; }
     button { color: inherit; }
     .shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
@@ -668,6 +674,17 @@
     </div>
   </div>
   <dialog id="zoom" onclick="this.close()"><img alt=""></dialog>
+  <section id="outagePage" hidden role="alert" aria-live="assertive">
+    <div><h1>Estamos fora do ar por enquanto</h1><p>Estamos trabalhando para voltar logo.</p></div>
+  </section>
+  <script>
+    (()=>{const page=document.getElementById('outagePage'),show=()=>page.hidden=false,hide=()=>page.hidden=true;
+      window.addEventListener('offline',show);window.addEventListener('online',()=>{if(!window.__LIXIE_BACKEND_DOWN__)hide()});
+      window.addEventListener('lixie:outage',()=>{window.__LIXIE_BACKEND_DOWN__=true;show()});
+      window.addEventListener('lixie:recovered',()=>{window.__LIXIE_BACKEND_DOWN__=false;if(navigator.onLine)hide()});
+      if(!navigator.onLine)show();
+    })();
+  </script>
   <script>
     (()=>{
       const cached=window.__LIXIE_TEXT_CACHE__;
@@ -723,6 +740,6 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-theme-picker-search1"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-offline-history-boxnames1"></script>
 </body>
 </html>
