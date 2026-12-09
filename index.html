@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3faff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lixie">
   <link rel="icon" type="image/png" href="assets/lixie-logo.png">
+  <link rel="apple-touch-icon" href="assets/lixie-app-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>Lixie</title>
   <script>
     try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
@@ -595,6 +599,7 @@
           <div class="brand-copy"><p class="eyebrow">My Little Pony · Kayou</p><h1>Lixie</h1></div>
         </div>
         <div class="header-actions">
+        <button class="soft-button" id="installApp" type="button" hidden>⬇️ Instalar app</button>
         <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Ativar modo escuro"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Modo escuro</span></button>
         <button class="primary-button admin-edit-toggle" id="adminEdit" data-act="edit" type="button" hidden>✏️ Editar</button>
         <div class="community">
@@ -738,6 +743,19 @@
       options.forEach(option=>option.addEventListener('click',()=>{select(option.dataset.palette);close()}));
       document.addEventListener('pointerdown',e=>{if(!picker.contains(e.target))close()});
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+    })();
+  </script>
+  <script>
+    (()=>{
+      const button=document.getElementById('installApp'),ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let promptEvent=null;
+      window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;button.hidden=false});
+      window.addEventListener('appinstalled',()=>{button.hidden=true;promptEvent=null});
+      if(ios&&!window.navigator.standalone)button.hidden=false;
+      button.addEventListener('click',async()=>{
+        if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;promptEvent=null;if(choice.outcome==='accepted')button.hidden=true;return}
+        alert(ios?'No Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.':'Abra o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”.');
+      });
+      if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Não foi possível preparar o modo aplicativo.',error)));
     })();
   </script>
   <script src="config.js"></script><script src="catalog.js?v=20261209-boxes-first-names1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-offline-history-boxnames1"></script>
