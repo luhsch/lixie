@@ -507,6 +507,44 @@
     @media(max-width:760px) { .question-layout { grid-template-columns:1fr; } .question-compose-card { position:static; } }
     @media(max-width:560px) { .theme-picker { right:14px; bottom:14px; } .theme-picker-toggle { width:54px; height:54px; } .theme-picker-menu { bottom:64px; } .toast { bottom:76px; } .question-compose-card,.question-list { padding:17px; } .thread-content form { flex-direction:column; } }
     @media(prefers-reduced-motion:reduce) { .theme-picker-toggle,.theme-face-grid button { transition:none; } }
+
+    /* Fundo liso e controles na cor da personagem selecionada. */
+    :root[data-palette="trixie"] { --theme-background:#f3f8fc; --button-main:#477fb2; }
+    :root[data-palette="twilight"] { --theme-background:#f5f1ff; --button-main:#7158c3; }
+    :root[data-palette="fluttershy"] { --theme-background:#fff6f3; --button-main:#b86f83; }
+    :root[data-palette="applejack"] { --theme-background:#fff5e9; --button-main:#ae612f; }
+    :root[data-palette="rarity"] { --theme-background:#f8f4fc; --button-main:#7950aa; }
+    :root[data-palette="rainbow"] { --theme-background:#eef8fc; --button-main:#287fad; }
+    :root[data-palette="pinkie"] { --theme-background:#fff3f8; --button-main:#c64e86; }
+    :root[data-theme="dark"][data-palette="trixie"] { --theme-background:#172433; }
+    :root[data-theme="dark"][data-palette="twilight"] { --theme-background:#211b35; }
+    :root[data-theme="dark"][data-palette="fluttershy"] { --theme-background:#2e2429; }
+    :root[data-theme="dark"][data-palette="applejack"] { --theme-background:#30251d; }
+    :root[data-theme="dark"][data-palette="rarity"] { --theme-background:#282033; }
+    :root[data-theme="dark"][data-palette="rainbow"] { --theme-background:#192b35; }
+    :root[data-theme="dark"][data-palette="pinkie"] { --theme-background:#30202b; }
+    body { background:var(--theme-background)!important; background-image:none!important; background-attachment:scroll!important; }
+    body::before,body::after { display:none!important; content:none!important; background:none!important; text-shadow:none!important; }
+    .soft-button,.subtab,.sort-direction,.theme-toggle,.community-toggle,.pagination button,.quantity button,.meta-more,.theme-picker-toggle,.theme-face-grid button,.admin-edit-toggle {
+      border-color:color-mix(in srgb,var(--button-main) 30%,var(--line));
+      background:color-mix(in srgb,var(--button-main) 10%,var(--surface));
+      color:var(--button-main); box-shadow:none;
+    }
+    .soft-button:hover,.subtab:hover,.sort-direction:hover,.theme-toggle:hover,.community-toggle:hover,.pagination button:hover,.quantity button:hover,.meta-more:hover,.theme-picker-toggle:hover,.theme-face-grid button:hover,.admin-edit-toggle:hover {
+      border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 18%,var(--surface)); color:var(--button-main); box-shadow:none; transform:translateY(-1px);
+    }
+    .subtab.active,.theme-face-grid button[aria-pressed="true"] { border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 18%,var(--surface)); color:var(--button-main); box-shadow:none; }
+    .primary-button { border:1px solid var(--button-main); background:var(--button-main); color:#fff; box-shadow:none; }
+    .primary-button:hover { border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 84%,#000); color:#fff; box-shadow:none; transform:translateY(-1px); }
+    :root[data-theme="dark"] .primary-button { color:#fff; }
+    .heart { border-color:color-mix(in srgb,var(--button-main) 28%,var(--line)); background:color-mix(in srgb,var(--button-main) 8%,var(--surface)); color:var(--button-main); }
+    .heart.active { border-color:color-mix(in srgb,var(--button-main) 42%,var(--line)); background:color-mix(in srgb,var(--button-main) 18%,var(--surface)); color:var(--button-main); }
+    .heart:hover { border-color:var(--button-main); }
+    .card-price button,.question-row button { color:var(--button-main); }
+    .admin-edit-toggle[aria-pressed="true"] { border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 18%,var(--surface)); color:var(--button-main); }
+    .tab.active { color:var(--button-main); border-bottom-color:var(--button-main); background:transparent; }
+    .tab:hover { color:var(--button-main); }
+    .theme-icon,.pagination button,.question-row button,.meta-more { color:var(--button-main); }
   </style>
 </head>
 <body>
