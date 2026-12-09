@@ -575,7 +575,7 @@
     @media(max-width:760px) {
       .side-magic { display:block; z-index:2; }
       .side-trixie { display:none; }
-      .mobile-side-character { display:block; position:fixed; top:max(10px,env(safe-area-inset-top)); right:0; bottom:auto; width:clamp(66px,18vw,92px); height:clamp(100px,19vh,145px); object-fit:contain; object-position:right top; opacity:.78; pointer-events:none; filter:drop-shadow(0 4px 10px #30244520); }
+      .mobile-side-character { display:block; position:fixed; z-index:1000; top:max(10px,env(safe-area-inset-top)); right:0; left:auto; bottom:auto; width:clamp(66px,18vw,92px); height:clamp(100px,19vh,145px); object-fit:contain; object-position:right top; opacity:.78; pointer-events:none; filter:drop-shadow(0 4px 10px #30244520); }
       .header-actions { flex-wrap:wrap; justify-content:flex-end; }
       .account-action { white-space:nowrap; }
     }
@@ -586,8 +586,8 @@
     <img class="side-trixie side-trixie-left" id="sideCharacterLeft" src="assets/trixie-mini.png" alt="">
     <img class="side-trixie side-trixie-right" id="sideCharacterRight" src="assets/trixie-portrait.png" alt="">
   </div>
+  <img class="mobile-side-character" id="mobileSideCharacter" src="assets/trixie-portrait.png" alt="">
   <div class="shell">
-    <img class="mobile-side-character" id="mobileSideCharacter" src="assets/trixie-portrait.png" alt="">
     <header>
       <div class="topline">
         <div class="brand">
@@ -729,7 +729,7 @@
         root.dataset.palette=option.dataset.palette;current.src=face;
         const left=chooseSide(baseLeft,set.left),right=chooseSide(baseRight,set.right);
         sideLeft.src=left;sideRight.src=right;
-        const mobileSide=Math.random()<.5?'left':'right';mobileCharacter.src=mobileSide==='left'?left:right;mobileCharacter.style.left=mobileSide==='left'?'0':'auto';mobileCharacter.style.right=mobileSide==='right'?'0':'auto';mobileCharacter.style.objectPosition=mobileSide==='left'?'left top':'right top';
+        const mobileVariants={baby:[...(set.left?.baby||[]),...(set.right?.baby||[])],fun:[...(set.left?.fun||[]),...(set.right?.fun||[])]};mobileCharacter.src=chooseSide(baseRight,mobileVariants);mobileCharacter.style.left='auto';mobileCharacter.style.right='0';mobileCharacter.style.objectPosition='right top';
         toggle.setAttribute('aria-label',`Tema atual: ${option.title}. Abrir seletor de tema`);options.forEach(x=>x.setAttribute('aria-pressed',String(x===option)));meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()||'#f3faff';
         try{localStorage.setItem('lixie-palette',option.dataset.palette)}catch{}
       };
