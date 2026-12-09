@@ -1,0 +1,54 @@
+// Informações das boxes (aba Boxes). Chave = nome exato da box no catálogo.
+// Campos (todos opcionais; o que faltar aparece como "—"):
+//   pacotes: pacotes por box · cartas: cartas por pacote
+//   pull: { RARIDADE: 'taxa' }  ex.: '1:4.5' (1 a cada 4,5 pacotes) ou '3 por pacote'
+//   nota: texto livre exibido abaixo dos números
+const TCA = 'Pull rate: checklist da comunidade Trading Card Archives (v4.4, ago/2025).';
+const MOON = ' Cartas por pacote calculado a partir do pull rate (3 R + 1 HR/PTR + 1 SR + 1 carta rara).';
+
+window.BOX_INFO = {
+  'Brilliant-Bright Moon Box 1': { cartas: 6, nota: TCA + MOON,
+    pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2', UR: '1:4', LSR: '1:5', SGR: '1:20' } },
+  'Brilliant-Bright Moon Box 2': { cartas: 6, nota: TCA + MOON + ' Taxas atribuídas pela ordem das raridades (a fonte veio embaralhada).',
+    pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2', UR: '1:4', LSR: '1:5', SGR: '1:18', SC: '1:324' } },
+  'Brilliant-Bright Moon Box 3': { cartas: 6, nota: TCA + MOON,
+    pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2', UR: '1:4', LSR: '1:5', SGR: '1:18', SC: '1:324' } },
+  'Brilliant-Bright Moon Box 4': { cartas: 6, nota: TCA + MOON,
+    pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2.25', UR: '1:3.6', LSR: '1:4.58', SGR: '1:18.31', SC: '1:216' } },
+  'Brilliant-Bright Moon Box 5': { cartas: 6, nota: TCA + MOON,
+    pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2.25', UR: '1:3.6', LSR: '1:4.58', SGR: '1:18.31', SC: '1:216' } },
+  'Brilliant-Bright Moon Box 6': { cartas: 6, nota: TCA + MOON,
+    pull: { R: '3 por pacote', SR: '1 por pacote', PTR: '1 por pacote', SSR: '1:2.25', UR: '1:3.6', LSR: '1:4.58', SGR: '1:18.31', SC: '1:216' } },
+  'Brilliant-Bright Moon Box 7': { cartas: 6, nota: TCA + MOON,
+    pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2.25', UR: '1:3.6', LSR: '1:4.5', SGR: '1:19.3', SC: '1:216' } },
+  'Brilliant-Bright Moon Box 8': { pacotes: 18, cartas: 6, nota: TCA + MOON + ' Pacotes por box: segundo anúncio de venda da Vol. 8 (18 pacotes de 6 cartas).',
+    pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2.3', UR: '1:3.6', LSR: '1:4.52', SGR: '1:19.29', ZR: '1:102.86', SC: '1:216', '◇ZR': '1:6480' } },
+
+  'Rainbow Box 1': { nota: TCA,
+    pull: { R: '4 por pacote', TR: '3:4', TGR: '1:4', SR: '1:2', SSR: '1:3', UR: '1:6' } },
+  'Rainbow Box 2': { nota: TCA,
+    pull: { R: '4 por pacote', TR: '3:4', TGR: '1:4', SR: '1:2', SSR: '1:3', UR: '1:5' } },
+  'Rainbow Box 3': { nota: TCA,
+    pull: { R: '1:1.14', SR: '1:1.28', SSR: '1:3.53', FR: '1:1', TR: '1:1.74', UR: '1:6.67', USR: '1:20', TGR: '1:6.98', MTR: '1:3.53', XR: '1:60' } },
+  'Rainbow Box 4': { nota: TCA,
+    pull: { R: '1:4.62', SR: '1:1.28', SSR: '1:3.53', FR: '1:2', TR: '1:1.25', UR: '1:6.67', USR: '1:20', TGR: '1:5', MTR: '1:1', XR: '1:60' } },
+
+  // A fonte chama estas boxes de "Fun Memories"; no site são as Fun Moments.
+  'Fun Moments Box 1': { nota: TCA,
+    pull: { N: '1:1', '◇N': '1:4', R: '1:1', SR: '1:1', SSR: '1:4', UR: '1:5', CR: '1:120' } },
+  'Fun Moments Box 2': { nota: TCA,
+    pull: { N: '1:1', '◇N': '1:4', R: '1:1', SR: '1:1', SSR: '1:4', UR: '1:6', CR: '1:90' } },
+  'Fun Moments Box 3': { nota: TCA,
+    pull: { N: '4:5', '◇N': '1:5', R: '1:1.76', SR: '1:1', SSR: '1:3.75', UR: '1:6.43', CR: '1:90' } },
+  'Fun Moments Box 4': { nota: TCA,
+    pull: { N: '4:5', '◇N': '1:5', R: '1:1.76', SR: '1:1', SSR: '1:3.75', UR: '1:6.43', CR: '1:90' } },
+
+  'Adventure Trip Suitcase 1': { nota: TCA + ' 1 pacote por box de raridade; 16 boxes na mala completa.',
+    pull: { SSR: '1:2.74', SCR: '1:1.23', UR: '1:2.22', USR: '1:5.33', AR: '1:8', OR: '1:20.21', BP: '1:96', '◇AR': '1:384' } },
+  'Pony Life 1 Box': { pacotes: 5, nota: TCA + ' 4 pacotes roxos + 1 pacote branco, que traz a SP.',
+    pull: { SR: '3 por pacote', SSR: '1 por pacote', UR: '1:4', LSR: '1:4', SGR: '1:4', '◇UR': '1:8', '◇LSR': '1:8' } },
+  'Equestria Girls 1 Box': { pacotes: 4, nota: TCA + ' Valores por box, não por pacote.',
+    pull: { SF: '9 por box', ZP: '6 por box', YD: '3 por box', DA: '2 por box', SP: '1 por box' } },
+  "Fortune's Departure Gift Box 1": { pacotes: 2, cartas: 5,
+    nota: 'Cada box traz 2 pacotes de cartas, 2 pins, 1 suporte, 6 envelopes vermelhos e 1 pacote de presente. Cada pacote: 1 L4A, 1 L4B, 2 L3 e 1 aleatória L3/L4A (fonte: Trading Card Archives).' },
+};
