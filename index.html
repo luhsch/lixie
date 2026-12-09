@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3faff">
   <link rel="icon" type="image/png" href="assets/lixie-logo.png">
-  <title>Lixie — My Little Pony Kayou</title>
+  <title>Lixie</title>
   <script>
     try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     try{const p=localStorage.getItem('lixie-palette'),valid=['trixie','twilight','fluttershy','applejack','rarity','rainbow','pinkie'];document.documentElement.dataset.palette=valid.includes(p)?p:'trixie'}catch{document.documentElement.dataset.palette='trixie'}
@@ -569,7 +569,7 @@
     @media(max-width:760px) {
       .side-magic { display:block; z-index:2; }
       .side-trixie { display:none; }
-      .mobile-side-character { display:block; position:fixed; top:max(10px,env(safe-area-inset-top)); right:0; bottom:auto; width:clamp(66px,18vw,92px); height:clamp(100px,19vh,145px); object-fit:contain; object-position:right top; opacity:.78; filter:drop-shadow(0 4px 10px #30244520); }
+      .mobile-side-character { display:block; position:fixed; top:max(10px,env(safe-area-inset-top)); right:0; bottom:auto; width:clamp(66px,18vw,92px); height:clamp(100px,19vh,145px); object-fit:contain; object-position:right top; opacity:.78; pointer-events:none; filter:drop-shadow(0 4px 10px #30244520); }
       .header-actions { flex-wrap:wrap; justify-content:flex-end; }
       .account-action { white-space:nowrap; }
     }
@@ -579,9 +579,9 @@
   <div class="side-magic" aria-hidden="true">
     <img class="side-trixie side-trixie-left" id="sideCharacterLeft" src="assets/trixie-mini.png" alt="">
     <img class="side-trixie side-trixie-right" id="sideCharacterRight" src="assets/trixie-portrait.png" alt="">
-    <img class="mobile-side-character" id="mobileSideCharacter" src="assets/trixie-portrait.png" alt="">
   </div>
   <div class="shell">
+    <img class="mobile-side-character" id="mobileSideCharacter" src="assets/trixie-portrait.png" alt="">
     <header>
       <div class="topline">
         <div class="brand">
