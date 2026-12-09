@@ -696,8 +696,26 @@
   <script>
     (()=>{
       const root=document.documentElement,picker=document.getElementById('themePicker'),toggle=document.getElementById('themePickerToggle'),menu=document.getElementById('themePickerMenu'),current=document.getElementById('themePickerCurrent'),sideLeft=document.getElementById('sideCharacterLeft'),sideRight=document.getElementById('sideCharacterRight'),mobileCharacter=document.getElementById('mobileSideCharacter'),meta=document.querySelector('meta[name="theme-color"]'),options=[...menu.querySelectorAll('[data-palette]')];
+      const variants={
+        twilight:{left:{baby:['assets/characters/twilightbaby.png']},right:{fun:['assets/characters/twilightfun2.png','assets/characters/twilightfunny2.png','assets/characters/twilightfunny.png']}},
+        fluttershy:{left:{baby:['assets/characters/flutterbaby.png'],fun:['assets/characters/flutterfun1.png','assets/characters/flutterfunny1.png']},right:{fun:['assets/characters/flutterfunny2.png','assets/characters/flutterfunny.png']}},
+        applejack:{left:{fun:['assets/characters/applefunny.png']},right:{baby:['assets/characters/applebaby.png'],fun:['assets/characters/applefun2.png','assets/characters/applefunn2.png','assets/characters/applefunny2.png']}},
+        rarity:{left:{baby:['assets/characters/raritybaby.png'],fun:['assets/characters/rarityfun1.png','assets/characters/rarityfunny1.png']},right:{fun:['assets/characters/rarityfunny2.png','assets/characters/rarityfunny.png']}},
+        rainbow:{left:{fun:['assets/characters/rainbowfunny1.png','assets/characters/rainbowfunny.png']},right:{baby:['assets/characters/rainbowbaby.png'],fun:['assets/characters/rainbowfun2.png','assets/characters/rainbowfunny2.png']}},
+        pinkie:{left:{baby:['assets/characters/pinkiebaby.png'],fun:['assets/characters/pinkiefun1.png','assets/characters/pinkiefunn1.png','assets/characters/pinkiefunny1.png']},right:{fun:['assets/characters/pinkiefunny.png']}}
+      };
       const close=()=>{menu.hidden=true;toggle.setAttribute('aria-expanded','false')};
-      const select=name=>{const option=options.find(x=>x.dataset.palette===name)||options[0],face=option.dataset.image,baseLeft=option.dataset.sideLeft||face,baseRight=option.dataset.sideRight||face;root.dataset.palette=option.dataset.palette;current.src=face;let left=baseLeft,right=baseRight,funny=null;if(option.dataset.sideFunny&&Math.random()<.03){funny=option.dataset.sideFunny;if(option.dataset.funnySide==='left')left=funny;else right=funny}sideLeft.src=left;sideRight.src=right;mobileCharacter.src=funny||[baseLeft,baseRight][Math.floor(Math.random()*2)];toggle.setAttribute('aria-label',`Tema atual: ${option.title}. Abrir seletor de tema`);options.forEach(x=>x.setAttribute('aria-pressed',String(x===option)));meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()||'#f3faff';try{localStorage.setItem('lixie-palette',option.dataset.palette)}catch{}};
+      const pick=items=>items[Math.floor(Math.random()*items.length)];
+      const chooseSide=(base,set={})=>{const roll=Math.random(),hasBaby=!!set.baby?.length,hasFun=!!set.fun?.length;if(hasBaby&&roll<.10)return pick(set.baby);if(hasFun&&roll<(hasBaby?0.40:0.30))return pick(set.fun);return base};
+      const select=name=>{
+        const option=options.find(x=>x.dataset.palette===name)||options[0],face=option.dataset.image,baseLeft=option.dataset.sideLeft||face,baseRight=option.dataset.sideRight||face,set=variants[option.dataset.palette]||{};
+        root.dataset.palette=option.dataset.palette;current.src=face;
+        const left=chooseSide(baseLeft,set.left),right=chooseSide(baseRight,set.right);
+        sideLeft.src=left;sideRight.src=right;
+        const mobileSide=Math.random()<.5?'left':'right';mobileCharacter.src=mobileSide==='left'?left:right;mobileCharacter.style.left=mobileSide==='left'?'0':'auto';mobileCharacter.style.right=mobileSide==='right'?'0':'auto';mobileCharacter.style.objectPosition=mobileSide==='left'?'left top':'right top';
+        toggle.setAttribute('aria-label',`Tema atual: ${option.title}. Abrir seletor de tema`);options.forEach(x=>x.setAttribute('aria-pressed',String(x===option)));meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()||'#f3faff';
+        try{localStorage.setItem('lixie-palette',option.dataset.palette)}catch{}
+      };
       select(root.dataset.palette||'trixie');
       toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden))});
       options.forEach(option=>option.addEventListener('click',()=>{select(option.dataset.palette);close()}));
