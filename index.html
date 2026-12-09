@@ -561,10 +561,15 @@
     .account-action { min-height:40px; padding:10px 13px; font-size:13px; }
     .tab.account-action { border:1px solid color-mix(in srgb,var(--button-main) 30%,var(--line)); border-radius:12px; background:color-mix(in srgb,var(--button-main) 10%,var(--surface)); color:var(--button-main); }
     .tab.account-action.active { border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 18%,var(--surface)); color:var(--button-main); }
+    :root[data-theme="dark"] .soft-button:hover,:root[data-theme="dark"] .subtab:hover,:root[data-theme="dark"] .sort-direction:hover,:root[data-theme="dark"] .theme-toggle:hover,:root[data-theme="dark"] .community-toggle:hover,:root[data-theme="dark"] .pagination button:hover,:root[data-theme="dark"] .quantity button:hover,:root[data-theme="dark"] .meta-more:hover,:root[data-theme="dark"] .theme-picker-toggle:hover,:root[data-theme="dark"] .theme-face-grid button:hover,:root[data-theme="dark"] .admin-edit-toggle:hover {
+      border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 24%,var(--surface)); color:var(--button-main); box-shadow:none;
+    }
+    :root[data-theme="dark"] .tab:hover { color:var(--button-main); }
+    :root[data-theme="dark"] .primary-button:hover { border-color:var(--button-main); background:color-mix(in srgb,var(--button-main) 78%,#000); color:#fff; }
     @media(max-width:760px) {
       .side-magic { display:block; z-index:2; }
       .side-trixie { display:none; }
-      .mobile-side-character { display:block; position:fixed; right:-6px; bottom:0; width:clamp(88px,25vw,132px); height:clamp(125px,23vh,190px); object-fit:contain; object-position:right bottom; opacity:.78; filter:drop-shadow(0 4px 10px #30244520); }
+      .mobile-side-character { display:block; position:fixed; top:max(10px,env(safe-area-inset-top)); right:0; bottom:auto; width:clamp(66px,18vw,92px); height:clamp(100px,19vh,145px); object-fit:contain; object-position:right top; opacity:.78; filter:drop-shadow(0 4px 10px #30244520); }
       .header-actions { flex-wrap:wrap; justify-content:flex-end; }
       .account-action { white-space:nowrap; }
     }
