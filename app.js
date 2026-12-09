@@ -19,6 +19,9 @@ const MESES={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,s
 const dateKey=s=>{s=String(s||'');const y=+(/(\d{4})/.exec(s)||[])[1]||9999,m=MESES[((/[A-Za-z]+/.exec(s)||[''])[0]).toLowerCase()]||(/\d{4}\s*-\s*\d{4}/.test(s)?1:12),d=+(/\b(\d{1,2}),/.exec(s)||[])[1]||0;return y*400+m*32+d};
 all.forEach(c=>{c.o=c.n;c.d=Math.min(...c.boxes.map(b=>dateKey(meta[b]?.date)));c.bi=Math.min(...c.boxes.map(b=>boxes.indexOf(b)))});
 const dateOrig=Object.fromEntries(boxes.map(b=>[b,meta[b].date]));
+/* códigos antigos (HY06-PRT-…) → corretos (HY06-PTR-…): migra dados já salvos */
+const fx=k=>String(k).replace('HY06-PRT-','HY06-PTR-'), oldk=k=>String(k).replace('HY06-PTR-','HY06-PRT-');
+const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):k;
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR CR XR AR OR BP SC SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
@@ -80,7 +83,7 @@ const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
 /* imagens: mesmo esquema do site pessoal (reduz, salva no Firestore, carrega só na tela) */
 const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
   const code=e.target.dataset.code, k=id(code);
-  if(S.fotos[k]&&!S.cache[k])S.cache[k]=(await F.getDoc(F.doc(db,'imagens',k))).data()?.img;
+  {const fk=fotoKey(k);if(S.fotos[fk]&&!S.cache[k])S.cache[k]=(await F.getDoc(F.doc(db,'imagens',fk))).data()?.img}
   const im=new Image();im.onload=()=>{im.classList.toggle('land',im.width>im.height);e.target.querySelector('.card-image').append(im)};
   im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'400px'});
 async function shrink(file){const im=await createImageBitmap(file),c=document.createElement('canvas');c.width=Math.min(420,im.width);c.height=Math.round(im.height*c.width/im.width);
@@ -308,6 +311,10 @@ function drawTexts(){
   const ft=document.querySelector('footer');
   if(ft){const tn=[...ft.childNodes].find(n=>n.nodeType==3);
     if(tn){if(ft.dataset.def==null)ft.dataset.def=tn.textContent.trim();tn.textContent=(S.txt.rodape??ft.dataset.def)+' '}
+    const a=ft.querySelector('a');
+    if(a){if(a.dataset.def==null){a.dataset.def=a.textContent;a.dataset.url=a.getAttribute('href')}
+      const lt=S.txt.rodape_link??a.dataset.def,u=S.txt.rodape_url??a.dataset.url;
+      a.textContent=lt;a.href=/^https?:\/\//i.test(u)?u:a.dataset.url;a.hidden=!lt||!u}
     ft.querySelector('.foot-pen')?.remove();
     if(ed)ft.insertAdjacentHTML('beforeend',` <button class="soft-button foot-pen" data-act="rodapeedit" ${PEN}>✏️</button>`)}
   let tb=$('#tabsEdit');if(!tb){tb=document.createElement('button');tb.id='tabsEdit';tb.className='subtab';tb.dataset.act='tabsedit';tb.textContent='✏️ Editar nomes das abas';tb.style.cssText='margin:10px 0 0';document.querySelector('nav').after(tb)}
@@ -364,16 +371,18 @@ async function textAct(b,act){
 }
 const numOrText=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
 function applyDates(){boxes.forEach(b=>meta[b].date=S.boxes[boxKey(b)]?.data??dateOrig[b]);all.forEach(c=>c.d=Math.min(...c.boxes.map(x=>dateKey(meta[x].date))))}
-function fieldsDlg(head,fields){return new Promise(res=>{
+function fieldsDlg(head,fields,hint='Deixe vazio para voltar ao padrão.'){return new Promise(res=>{
   let d=$('#fldDlg');if(!d){d=document.createElement('dialog');d.id='fldDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
-  d.innerHTML=`<div class="account-card" style="width:min(460px,92vw)"><h3>${esc(head)}</h3>${fields.map((f,i)=>`<p class="muted">${esc(f.label)}</p><input class="control" data-i="${i}" value="${esc(f.cur)}" placeholder="${esc(f.def)}">`).join('')}<p class="muted">Deixe vazio para voltar ao padrão.</p><p><button class="primary-button" id="fdOk">Salvar</button> <button class="soft-button" id="fdNo" style="width:auto">Cancelar</button></p></div>`;
+  d.innerHTML=`<div class="account-card" style="width:min(460px,92vw)"><h3>${esc(head)}</h3>${fields.map((f,i)=>`<p class="muted">${esc(f.label)}</p><input class="control" data-i="${i}" value="${esc(f.cur)}" placeholder="${esc(f.def)}">`).join('')}<p class="muted">${esc(hint)}</p><p><button class="primary-button" id="fdOk">Salvar</button> <button class="soft-button" id="fdNo" style="width:auto">Cancelar</button></p></div>`;
   let done=false;const fin=v=>{if(done)return;done=true;d.close();res(v)};
   $('#fdOk').onclick=()=>fin(fields.map((f,i)=>d.querySelector(`[data-i="${i}"]`).value.trim()));
   $('#fdNo').onclick=()=>fin(null);d.oncancel=()=>fin(null);d.showModal();
 })}
 async function saveFields(prefix,fields,vals){
-  const o={};fields.forEach((f,i)=>{const k=prefix+f.key;o[k]=vals[i]&&vals[i]!=f.def?vals[i]:F.deleteField()});
-  await saveTxt(o);fields.forEach((f,i)=>{const k=prefix+f.key;vals[i]&&vals[i]!=f.def?S.txt[k]=vals[i]:delete S.txt[k]});
+  const o={},loc=[];
+  fields.forEach((f,i)=>{const k=prefix+f.key,raw=vals[i];
+    if(raw===''||raw==f.def){o[k]=F.deleteField();loc.push([k])}else{const v=raw=='-'?'':raw;o[k]=v;loc.push([k,v])}});
+  await saveTxt(o);loc.forEach(([k,v])=>v===undefined?delete S.txt[k]:S.txt[k]=v);
 }
 async function patchBox(b,fn){
   const k=boxKey(b),I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},val={...I,pull:{...(I.pull||{})}};
@@ -399,8 +408,11 @@ async function miscAct(btn,act){
   try{
     if(act=='grupoedit'){const g=btn.dataset.g,key='grupo_'+slug(g),def=GRUPOS[g]||g,t=prompt('Nome do grupo — vazio volta ao padrão',S.txt[key]??def);if(t===null)return;const x=t.trim();
       if(!x||x==def){await saveTxt({[key]:F.deleteField()});delete S.txt[key]}else{await saveTxt({[key]:x});S.txt[key]=x}drawBoxes()}
-    else if(act=='rodapeedit'){const ft=document.querySelector('footer'),r=await textDlg({head:'Texto do rodapé',body:S.txt.rodape??ft.dataset.def,extra:'Restaurar padrão',hint:'O link do CardAtlas continua depois do texto.'});if(!r)return;
-      if(r.extra){await saveTxt({rodape:F.deleteField()});delete S.txt.rodape}else{await saveTxt({rodape:r.body});S.txt.rodape=r.body}drawTexts()}
+    else if(act=='rodapeedit'){const ft=document.querySelector('footer'),ln=ft.querySelector('a');
+      const F2=[{key:'rodape',def:ft.dataset.def,label:'Texto do rodapé'},{key:'rodape_link',def:ln?.dataset.def||'',label:'Nome do link'},{key:'rodape_url',def:ln?.dataset.url||'',label:'Endereço do link (https://…)'}]
+        .map(f=>({...f,cur:S.txt[f.key]??f.def})),v=await fieldsDlg('Rodapé',F2,'Vazio = padrão. Digite - para apagar o item.');if(!v)return;
+      if(v[2]&&v[2]!='-'&&!/^https?:\/\//i.test(v[2]))return toast('O endereço precisa começar com http:// ou https://');
+      await saveFields('',F2,v);drawTexts()}
     else if(act=='tabsedit'){const F2=[...document.querySelectorAll('nav .tab[data-page]:not(#accountTab)')].map(t=>({key:t.dataset.page,def:t.dataset.def,label:t.dataset.def,cur:S.txt['tab_'+t.dataset.page]??t.dataset.def})),v=await fieldsDlg('Nomes das abas',F2);if(!v)return;await saveFields('tab_',F2,v);drawTexts()}
   }catch(err){console.error(err);toast('Não foi possível salvar.')}
 }
@@ -452,9 +464,9 @@ if(FIREBASE.apiKey){
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{s.docs.forEach(d=>fn(d.id,d.data()));redraw()});
-  col('coracoes',(k,d)=>S.hearts[k]=d.n);F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[d.id]=d.data());redraw()});
+  col('coracoes',(k,d)=>S.hearts[fx(k)]=d.n);F.onSnapshot(F.collection(db,'precos'),s=>{S.prices={};s.docs.forEach(d=>S.prices[fx(d.id)]=d.data());redraw()});
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
-  F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=s.data()||{};all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
+  F.onSnapshot(F.doc(db,'meta','nomes'),s=>{S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>c.n=S.names[nk(c.code)]??c.o);redraw()});
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{S.txt=s.data()||{};drawTexts();drawBlocks()});
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)});
   A.onAuthStateChanged(auth,async x=>{
@@ -465,8 +477,8 @@ if(FIREBASE.apiKey){
       S.user={uid:x.uid,nome,anon};
       if(!anon){if(!(await F.getDoc(ref)).exists())await F.setDoc(ref,{nome,loja:false});
         S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
-      S.own=(await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{};
-      (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(d.data().code))}
+      S.own=Object.fromEntries(Object.entries((await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{}).map(([c,n])=>[fx(c),n]));
+      (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(fx(d.data().code)))}
     account();redraw();drawBoxes();refreshAdmin();qa();
   });
 }
