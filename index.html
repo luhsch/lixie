@@ -121,12 +121,10 @@
     .shop-product-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
     .shop-product-row:last-child { border-bottom:0; }
     .shop-product-row p { margin:3px 0; color:var(--muted); font-size:12px; }
-    .shop-result-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; margin-top:12px; }
-    .shop-result { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
-    .shop-result .card-image { aspect-ratio:1.35; border-radius:9px; }
-    .shop-result strong { display:block; font-size:12px; overflow-wrap:anywhere; }
-    .shop-result small { display:block; margin-top:3px; color:var(--muted); font-size:10px; }
-    .shop-result input[type=number] { width:68px; }
+    .shop-card-grid { grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); margin-top:12px; }
+    .shop-card-controls { display:flex; align-items:center; gap:8px; margin-top:12px; }
+    .shop-card-controls .control { width:76px; }
+    .shop-card-controls .soft-button { flex:1; }
     .shop-note { margin:9px 0; color:var(--muted); font-size:12px; line-height:1.55; }
     .shop-summary { display:grid; gap:8px; margin:14px 0; }
     .shop-summary-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:13px; }
@@ -781,7 +779,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-shop-marketplace1"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-shop-profile-cards2"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>

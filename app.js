@@ -146,7 +146,7 @@ function setCardPrice(code,value){
 function setCardImage(code,src){
   document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
     const view=card.closest('[data-view]')?.dataset.view||'boxcards',key=`${view}:${id(code)}`,im=new Image();S.imageEls[key]=im;
-    im.onload=()=>{if(S.imageEls[key]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item`)].find(item=>item.dataset.code===code),old=current?.querySelector('.card-image img');if(current)old?old.replaceWith(im):current.querySelector('.card-image').append(im)};
+    im.onload=()=>{if(S.imageEls[key]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item,.card-item[data-view="${view}"]`)].find(item=>item.dataset.code===code),old=current?.querySelector('.card-image img');if(current)old?old.replaceWith(im):current.querySelector('.card-image').append(im)};
     im.src=src;
   });
 }
@@ -160,7 +160,7 @@ function setOwnedUI(code,count){
 /* imagens: mesmo esquema do site pessoal (reduz, salva no Firestore, carrega só na tela) */
 const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
   const code=e.target.dataset.code,k=id(code),view=e.target.closest('[data-view]')?.dataset.view||'boxcards',imageKey=`${view}:${k}`;
-  const attach=im=>{if(S.imageEls[imageKey]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item`)].find(card=>card.dataset.code===code);if(current&&!current.querySelector('.card-image img'))current.querySelector('.card-image').append(im)};
+  const attach=im=>{if(S.imageEls[imageKey]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item,.card-item[data-view="${view}"]`)].find(card=>card.dataset.code===code);if(current&&!current.querySelector('.card-image img'))current.querySelector('.card-image').append(im)};
   if(S.imageEls[imageKey]){const im=S.imageEls[imageKey];if(im.complete&&im.naturalWidth)attach(im);return}
   const im=new Image();S.imageEls[imageKey]=im;
   im.onload=()=>attach(im);im.onerror=()=>{if(S.imageEls[imageKey]===im)delete S.imageEls[imageKey]};
@@ -304,9 +304,9 @@ function boxInfo(b){
     ${ed?'<button class="soft-button" data-act="pulladd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar raridade ao pull rate</button>':''}`;
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
-function openBox(b){
+function openBox(b,push=true){
   const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.by='rar';f.dir='asc';f.n=60;
-  history.pushState({lixie:true,page:'boxes',box:b},'',`#box/${encodeURIComponent(b)}`);
+  if(push)history.pushState({lixie:true,page:'boxes',box:b},'',`#box/${encodeURIComponent(b)}`);
   el.querySelector('[data-k=q]').value='';
   el.querySelector('[data-k=r]').innerHTML=rarOpts(rarsOf(b),'');
   const bs=el.querySelector('[data-k=box]');bs.value=b;bs.hidden=true;
@@ -425,19 +425,21 @@ async function drawStore(){
 }
 function shopSellerCard(p,offers){
   const featured=(p.destaques||[]).map(code=>offers.find(o=>o.codigo===code)).filter(o=>o&&o.quantidade>0).slice(0,3),owner=S.user?.uid===p.uid;
-  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p><p>${esc(p.contato)}</p>${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div>${featured.length?`<div class="shop-featured">${featured.map(o=>{const c=shopCard(o.codigo),photo=c?S.cache[id(c.code)]:'';return `<div class="shop-feature">${photo?`<img src="${esc(photo)}" alt="">`:`<div class="shop-feature-placeholder">${esc(o.codigo)}</div>`}<span>${esc(o.codigo)}</span><span>${shopMoney(o.preco)}</span></div>`}).join('')}</div>`:'<div></div>'}</div><div class="shop-seller-actions"><button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}</div></article>`
+  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p><p>${p.contato?esc(p.contato):'<span class="muted">Contato não informado</span>'}</p>${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div>${featured.length?`<div class="shop-featured">${featured.map(o=>{const c=shopCard(o.codigo),photo=c?S.cache[id(c.code)]:'';return `<div class="shop-feature">${photo?`<img src="${esc(photo)}" alt="">`:`<div class="shop-feature-placeholder">${esc(o.codigo)}</div>`}<span>${esc(o.codigo)}</span><span>${shopMoney(o.preco)}</span></div>`}).join('')}</div>`:'<div></div>'}</div><div class="shop-seller-actions"><button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}</div></article>`
 }
 async function openShopSeller(uid,manage=false){
-  try{const [p,o,w]=await Promise.all([F.getDoc(F.doc(db,'lojas',uid)),F.getDocs(F.collection(db,'lojas',uid,'ofertas')),F.getDocs(F.collection(db,'lojas',uid,'quer'))]);
+  try{const p=await F.getDoc(F.doc(db,'lojas',uid));
     if(!p.exists())return toast('Esse anúncio não está disponível.');
-    SHOP.page='seller';SHOP.sellerId=uid;SHOP.manage=manage;SHOP.profile={uid,...p.data()};SHOP.offers=o.docs.map(d=>d.data());SHOP.wantedCards=w.docs.map(d=>d.data());SHOP.mode='Venda';SHOP.step='select';SHOP.q='';SHOP.box='';SHOP.rarity='';SHOP.cart={};SHOP.have={};SHOP.want={};SHOP.pendingPhoto='';drawShopSeller();
-  }catch(err){console.error(err);toast('Não foi possível abrir o anúncio.')}
+    const profile={uid,...p.data()},o=await F.getDocs(F.collection(db,'lojas',uid,'ofertas'));let wanted=[];
+    if(profile.aceitaTroca)try{const w=await F.getDocs(F.collection(db,'lojas',uid,'quer'));wanted=w.docs.map(d=>d.data())}catch(err){console.warn('Não foi possível carregar as cartas procuradas pelo vendedor.',err)}
+    SHOP.page='seller';SHOP.sellerId=uid;SHOP.manage=manage;SHOP.profile=profile;SHOP.offers=o.docs.map(d=>d.data());SHOP.wantedCards=wanted;SHOP.mode='Venda';SHOP.step='select';SHOP.q='';SHOP.box='';SHOP.rarity='';SHOP.cart={};SHOP.have={};SHOP.want={};SHOP.pendingPhoto='';drawShopSeller();
+  }catch(err){console.error('Falha ao abrir anúncio da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou o acesso a este anúncio. Confira as regras publicadas.':'Não foi possível abrir o anúncio.')}
 }
 function drawShopSeller(){
   const el=$('#storeContent'),p=SHOP.profile;if(!el||!p)return;
   if(!p.aceitaTroca)SHOP.mode='Venda';
   const own=S.user?.uid===p.uid,canEdit=own||S.admin;
-  el.innerHTML=`<button class="soft-button" data-shop="back">← Voltar à Loja</button><div class="shop-panel" style="margin-top:14px"><div class="shop-seller-main" style="grid-template-columns:72px minmax(0,1fr)"><div class="shop-avatar">${p.foto?`<img src="${esc(SHOP.pendingPhoto||p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p><p>${esc(p.contato)}</p>${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div></div>${canEdit?`<div class="shop-seller-actions" style="justify-content:flex-start;margin-top:12px"><button class="soft-button" data-shop="manage">${SHOP.manage?'Ver anúncio':'Editar anúncio'}</button></div>`:''}
+  el.innerHTML=`<button class="soft-button" data-shop="back">← Voltar à Loja</button><div class="shop-panel" style="margin-top:14px"><div class="shop-seller-main" style="grid-template-columns:72px minmax(0,1fr)"><div class="shop-avatar">${p.foto?`<img src="${esc(SHOP.pendingPhoto||p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p><p>${p.contato?esc(p.contato):'<span class="muted">Contato não informado</span>'}</p>${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div></div>${canEdit?`<div class="shop-seller-actions" style="justify-content:flex-start;margin-top:12px"><button class="soft-button" data-shop="manage">${SHOP.manage?'Ver anúncio':'Editar anúncio'}</button></div>`:''}
   ${SHOP.manage&&canEdit?drawShopManager(p):`${p.aceitaTroca?`<div class="shop-subnav"><button class="subtab ${SHOP.mode==='Venda'?'active':''}" data-shop="mode" data-mode="Venda">Venda</button><button class="subtab ${SHOP.mode==='Troca'?'active':''}" data-shop="mode" data-mode="Troca">Troca</button></div>`:''}${SHOP.mode==='Venda'?drawShopSales():drawShopTrade()}`}</div>`;
   if(!SHOP.manage)renderShopResults();
 }
@@ -447,11 +449,11 @@ function drawShopSales(){
     const rows=Object.entries(SHOP.cart).filter(([,n])=>n>0).map(([code,n])=>{const o=SHOP.offers.find(x=>x.codigo===code);return o?{o,n}:null}).filter(Boolean),total=rows.reduce((s,x)=>s+x.o.preco*x.n,0);
     return `<h3>Carrinho da reserva</h3><div class="shop-summary">${rows.map(({o,n})=>`<div class="shop-summary-row"><span>${n} × ${esc(shopCardInfo(o.codigo))}</span><b>${shopMoney(o.preco*n)}</b><button class="soft-button" data-shop="cart-remove" data-code="${esc(o.codigo)}">Remover</button></div>`).join('')||'<p class="muted">Seu carrinho está vazio.</p>'}</div><p><b>Total estimado: ${shopMoney(total)}</b></p><p class="shop-note">A disponibilidade e a reserva serão confirmadas diretamente com o vendedor pelo contato.</p><button class="soft-button" data-shop="continue">← Voltar às cartas</button> <button class="primary-button" data-shop="reserve" ${rows.length?'':'disabled'}>Confirmar reserva e contatar vendedor</button>`;
   }
-  return `<h3>Cartas à venda</h3>${shopToolbar()}<div id="shopResults" class="shop-result-grid"></div><div class="shop-seller-actions" style="justify-content:flex-start"><button class="primary-button" data-shop="cart" ${Object.values(SHOP.cart).some(n=>n>0)?'':'disabled'}>Continuar para o carrinho (${Object.values(SHOP.cart).reduce((a,n)=>a+n,0)})</button></div>`;
+  return `<h3>Cartas à venda</h3>${shopToolbar()}<div id="shopResults" class="card-grid shop-card-grid"></div><div class="shop-seller-actions" style="justify-content:flex-start"><button class="primary-button" data-shop="cart" ${Object.values(SHOP.cart).some(n=>n>0)?'':'disabled'}>Continuar para o carrinho (${Object.values(SHOP.cart).reduce((a,n)=>a+n,0)})</button></div>`;
 }
 function drawShopTrade(){
-  if(SHOP.step==='trade-have')return `<h3>Troca · 1 de 3: cartas que você oferece</h3><p class="shop-note">Pesquise as cartas da sua coleção e escolha a quantidade. Se não quiser especificar agora, pode continuar sem selecionar nenhuma.</p>${shopToolbar()}<div id="shopResults" class="shop-result-grid"></div><div class="shop-seller-actions" style="justify-content:flex-start"><button class="soft-button" data-shop="trade-none">Não vou especificar cartas agora</button><button class="primary-button" data-shop="trade-next">Próximo: escolher cartas que quero</button></div>`;
-  if(SHOP.step==='trade-want')return `<h3>Troca · 2 de 3: cartas que você quer</h3><p class="shop-note">Escolha as cartas deste vendedor que gostaria de receber. Ele procura: ${SHOP.wantedCards.map(x=>esc(shopCardInfo(x.codigo))).join(' · ')||'não especificou cartas'}</p>${shopToolbar()}<div id="shopResults" class="shop-result-grid"></div><div class="shop-seller-actions" style="justify-content:flex-start"><button class="soft-button" data-shop="trade-to-have">← Voltar às cartas que ofereço</button><button class="primary-button" data-shop="trade-review">Revisar proposta</button></div>`;
+  if(SHOP.step==='trade-have')return `<h3>Troca · 1 de 3: cartas que você oferece</h3><p class="shop-note">Pesquise as cartas da sua coleção e escolha a quantidade. Se não quiser especificar agora, pode continuar sem selecionar nenhuma.</p>${shopToolbar()}<div id="shopResults" class="card-grid shop-card-grid"></div><div class="shop-seller-actions" style="justify-content:flex-start"><button class="soft-button" data-shop="trade-none">Não vou especificar cartas agora</button><button class="primary-button" data-shop="trade-next">Próximo: escolher cartas que quero</button></div>`;
+  if(SHOP.step==='trade-want')return `<h3>Troca · 2 de 3: cartas que você quer</h3><p class="shop-note">Escolha as cartas deste vendedor que gostaria de receber. Ele procura: ${SHOP.wantedCards.map(x=>esc(shopCardInfo(x.codigo))).join(' · ')||'não especificou cartas'}</p>${shopToolbar()}<div id="shopResults" class="card-grid shop-card-grid"></div><div class="shop-seller-actions" style="justify-content:flex-start"><button class="soft-button" data-shop="trade-to-have">← Voltar às cartas que ofereço</button><button class="primary-button" data-shop="trade-review">Revisar proposta</button></div>`;
   const have=Object.entries(SHOP.have).filter(([,n])=>n>0),want=Object.entries(SHOP.want).filter(([,n])=>n>0);
   return `<h3>Troca · 3 de 3: revisar proposta</h3><div class="shop-summary"><b>Você oferece</b>${have.map(([c,n])=>`<div class="shop-summary-row"><span>${n} × ${esc(shopCardInfo(c))}</span></div>`).join('')||'<p class="muted">Nenhuma selecionada. Você poderá combinar pelo contato.</p>'}<b>Você quer</b>${want.map(([c,n])=>`<div class="shop-summary-row"><span>${n} × ${esc(shopCardInfo(c))}</span></div>`).join('')||'<p class="muted">Nenhuma selecionada.</p>'}</div><button class="soft-button" data-shop="trade-back">← Voltar às cartas desejadas</button> <button class="primary-button" data-shop="trade-confirm">Confirmar proposta e contatar vendedor</button>`;
 }
@@ -461,7 +463,7 @@ function renderShopResults(){
   const search=norm(SHOP.q),isHave=SHOP.mode==='Troca'&&SHOP.step==='trade-have';
   const source=isHave?all.map(c=>({codigo:c.code,quantidade:999,preco:0})):SHOP.offers.filter(o=>o.quantidade>0);
   const filtered=source.filter(o=>{const c=shopCard(o.codigo);return c&&(!search||norm(`${c.code} ${c.n} ${c.r}`).includes(search))&&(!SHOP.box||c.boxes.includes(SHOP.box))&&(!SHOP.rarity||c.r===SHOP.rarity)}).slice(0,80);
-  out.innerHTML=filtered.map(o=>{const c=shopCard(o.codigo),qty=isHave?SHOP.have[o.codigo]||0:SHOP.mode==='Troca'?SHOP.want[o.codigo]||0:SHOP.cart[o.codigo]||0;return `<article class="shop-result" data-view="shop"><div><div class="card-item" data-code="${esc(c.code)}"><div class="card-image">${esc(c.code)}</div></div><strong>${esc(c.n)}</strong><small>${esc(c.code)} · ${esc(c.r)}${!isHave?` · ${shopMoney(o.preco)} · ${o.quantidade} disponíveis`:''}</small></div><div><input class="control" type="number" min="0" max="${isHave?999:o.quantidade}" value="${qty}" data-shop-qty="${esc(c.code)}" aria-label="Quantidade de ${esc(c.code)}"><button class="soft-button" data-shop="add-qty" data-code="${esc(c.code)}">${isHave?'Selecionar':'Adicionar'}</button></div></article>`}).join('')||'<p class="muted">Nenhuma carta corresponde à pesquisa e aos filtros.</p>';
+  out.innerHTML=filtered.map(o=>{const c=shopCard(o.codigo),qty=isHave?SHOP.have[o.codigo]||0:SHOP.mode==='Troca'?SHOP.want[o.codigo]||0:SHOP.cart[o.codigo]||0;return `<article class="card-item shop-card" data-view="shop" data-code="${esc(c.code)}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${esc(c.code)}</div><div class="card-body"><div class="card-top"><span class="card-rarity">${esc(c.r)}</span></div><p class="card-name">${esc(c.n)}</p><p class="card-code">${esc(c.code)}</p><div class="card-meta"><span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span></div>${!isHave?`<p class="card-price">${shopMoney(o.preco)}<br><small>${o.quantidade} disponíveis</small></p>`:''}<div class="shop-card-controls"><input class="control" type="number" min="0" max="${isHave?999:o.quantidade}" value="${qty}" data-shop-qty="${esc(c.code)}" aria-label="Quantidade de ${esc(c.code)}"><button class="soft-button" data-shop="add-qty" data-code="${esc(c.code)}">${isHave?'Selecionar':'Adicionar'}</button></div></div></article>`}).join('')||'<p class="muted">Nenhuma carta corresponde à pesquisa e aos filtros.</p>';
   out.querySelectorAll('.card-item').forEach(card=>io.observe(card));
 }
 function drawShopManager(p){
@@ -482,10 +484,10 @@ async function shopPhoto(file){
 }
 async function saveShopProfile(){
   const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;
-  const name=$('#spName').value.trim(),contact=$('#spContact').value.trim(),bio=$('#spBio').value.trim(),trade=$('#spTrade').value==='yes';if(!name||!validShopContact(contact))return toast('Preencha o nome e um contato válido.');
+  const name=$('#spName').value.trim(),contact=$('#spContact').value.trim(),bio=$('#spBio').value.trim(),trade=$('#spTrade').value==='yes';if(!name)return toast('Informe o nome público.');if(contact&&!validShopContact(contact))return toast('Confira o número de WhatsApp, e-mail ou link de contato.');
   const highlights=[...document.querySelectorAll('[data-shop-feature]:checked')].map(x=>x.dataset.shopFeature);if(highlights.length>3)return toast('Você pode destacar até três cartas.');
   try{const val={nome:name,contato,aceitaTroca:trade,apresentacao:bio,foto:SHOP.pendingPhoto||p.foto||'',destaques:highlights,ativo:true,atualizado:F.serverTimestamp()};await F.setDoc(F.doc(db,'lojas',p.uid),val,{merge:true});SHOP.profile={...p,...val};SHOP.pendingPhoto='';drawShopSeller();toast('Perfil atualizado.')}
-  catch(err){console.error(err);toast('Não foi possível salvar o perfil.')}
+  catch(err){console.error('Falha ao salvar perfil da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a gravação do perfil. Confira as regras publicadas.':'Não foi possível salvar o perfil.')}
 }
 async function addShopOffer(){
   const p=SHOP.profile,code=SHOP.pickedCode;if(!p||!(S.admin||S.user?.uid===p.uid)||!code)return toast('Pesquise e selecione uma carta primeiro.');
@@ -805,12 +807,12 @@ async function editBox(b){
   d.showModal();
 }
 
-function showPage(p){
+function showPage(p,scroll=true){
   const page=document.getElementById(p);if(!page)return;
   S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x===page));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));
-  if(p=='boxes')scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos');if(p=='loja')drawStore();
+  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos');if(p=='loja')drawStore();
 }
 function go(p){
   const active=document.querySelector('.page.active')?.id;
@@ -818,12 +820,21 @@ function go(p){
   if(active===p&&!inBoxDetail)return;
   showPage(p);history.pushState({lixie:true,page:p},'',`#${encodeURIComponent(p)}`);
 }
-history.replaceState({lixie:true,page:document.querySelector('.page.active')?.id||'boxes'},'',location.href);
 window.addEventListener('popstate',e=>{
-  if(!e.state?.lixie)return;
+  if(!e.state?.lixie){restoreRoute();return}
   if(e.state.box){history.replaceState({lixie:true,page:'boxes'},'','#boxes');showPage('boxes');return}
   showPage(e.state.page||'boxes');
 });
+function routeFromHash(){
+  let route='';try{route=decodeURIComponent(location.hash.slice(1))}catch{}
+  if(route.startsWith('box/'))return {page:'boxes',box:route.slice(4)};
+  return {page:document.getElementById(route)?route:'boxes'};
+}
+function restoreRoute(){
+  const route=routeFromHash();
+  if(route.box&&boxes.includes(route.box)){showPage('boxes',false);openBox(route.box,false);return route}
+  showPage(route.page,false);return route;
+}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.page));
 const communityToggle=$('#communityToggle'),communityMenu=$('#communityMenu');
 const closeCommunity=()=>{communityMenu.hidden=true;communityToggle.setAttribute('aria-expanded','false')};
@@ -831,6 +842,8 @@ communityToggle.onclick=()=>{communityMenu.hidden=!communityMenu.hidden;communit
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.community'))closeCommunity()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCommunity()});
 views.forEach(setup);redraw();drawBoxes();account();updateWelcome();drawTexts();drawBlocks();
+const initialRoute=restoreRoute();
+history.replaceState({lixie:true,page:initialRoute.page,...(initialRoute.box?{box:initialRoute.box}:{})},'',location.href);
 
 if(FIREBASE.apiKey){
   const outage=()=>window.dispatchEvent(new Event('lixie:outage'));
