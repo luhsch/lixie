@@ -702,6 +702,7 @@
     .txt-format-options .txt-color-option { gap:9px; font-weight:650; }
     .txt-color-option input[type="color"] { width:42px; height:34px; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--surface); cursor:pointer; }
     .txt-color-option input[type="color"]:disabled { opacity:.45; cursor:not-allowed; }
+    .box-formatted[style*="--box-"] :is(.box-name,.box-sub,.box-logo span,h3,p,b,span,th,td) { color:var(--box-text-color,inherit); font-weight:var(--box-font-weight,inherit); font-style:var(--box-font-style,inherit); text-decoration:var(--box-text-decoration,inherit); }
   </style>
 </head>
 <body>
@@ -863,7 +864,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261210-fx03-mtr-l2"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-box-text-format1"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261210-fx03-mtr-l2"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-box-style-options1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>

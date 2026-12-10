@@ -276,6 +276,10 @@ document.addEventListener('click',async e=>{
 const slug=b=>b.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/,''), boxKey=b=>{const m=/^Moon Edition Box (\d+)$/.exec(b);return m?'box-brilliant-bright-moon-box-'+m[1]:'box-'+slug(b)};
 const boxDisplayName=b=>S.boxes[boxKey(b)]?.nome||b;
 const GRUPOS={'Main':'Moon Edition','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
+function boxTextVars(b){
+  const f=S.boxes[boxKey(b)]?.textStyle||{},color=/^#[\da-f]{6}$/i.test(f.color||'')?f.color:'';
+  return [color?`--box-text-color:${color}`:'',typeof f.bold==='boolean'?`--box-font-weight:${f.bold?'700':'400'}`:'',typeof f.italic==='boolean'?`--box-font-style:${f.italic?'italic':'normal'}`:'',typeof f.underline==='boolean'?`--box-text-decoration:${f.underline?'underline':'none'}`:''].filter(Boolean).join(';');
+}
 const boxCount={};all.forEach(c=>c.boxes.forEach(b=>boxCount[b]=(boxCount[b]||0)+1));
 const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;logoIO.unobserve(e.target);
   const k=e.target.dataset.logo;
@@ -285,7 +289,7 @@ function drawBoxes(){
   const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit;
   const tools=S.admin?`<div class="chips tools"><label class="soft-button">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
   el.innerHTML=tools+[...new Set(boxes.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(S.txt['grupo_'+slug(g)]??(GRUPOS[g]||g))}${pen('grupoedit',`data-g="${esc(g)}"`)}</h3><div class="box-grid">`
-    +boxes.filter(b=>meta[b].group==g).map(b=>`<div class="box-tile" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div class="box-name">${esc(boxDisplayName(b))}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxname" data-box="${esc(b)}">✏️ Nome</button> <button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
+    +boxes.filter(b=>meta[b].group==g).map(b=>`<div class="box-tile box-formatted" style="${boxTextVars(b)}" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div class="box-name">${esc(boxDisplayName(b))}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxname" data-box="${esc(b)}">✏️ Nome</button> <button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
   document.querySelectorAll('[data-k="box"] option').forEach(o=>{if(o.value)o.textContent=boxDisplayName(o.value)});
   el.querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
@@ -296,12 +300,12 @@ function boxInfo(b){
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
   const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>{const a=pullOdds(got[x]),c=pullOdds(got[y]);return a!=null&&c!=null&&a!==c?c-a:a!=null&&c==null?-1:a==null&&c!=null?1:rarRank(x)-rarRank(y)||x.localeCompare(y)});
   const val=v=>v==null||v===''?'—':esc(v);
-  $('#boxInfo').innerHTML=`<div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div><h3>${esc(boxDisplayName(b))}${pen('boxname',`data-box="${esc(b)}"`)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
+  $('#boxInfo').innerHTML=`<div class="box-formatted" style="${boxTextVars(b)}"><div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div><h3>${esc(boxDisplayName(b))}${pen('boxname',`data-box="${esc(b)}"`)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
     <div class="box-stats"><div><b>${val(I.pacotes)}${pen('boxfield','data-f="pacotes"')}</b><span>${lbl('pac')}</span></div><div><b>${val(I.cartas)}${pen('boxfield','data-f="cartas"')}</b><span>${lbl('car')}</span></div><div><b>${boxCount[b]||0}</b><span>${lbl('dif')}</span></div></div>
     ${I.nota||ed?`<p class="muted">${I.nota?esc(I.nota):'(sem observações)'}${pen('boxnota')}</p>`:''}${ed?'<button class="soft-button" data-act="boxedit" style="width:auto;padding:8px 12px;margin:8px 0">✏️ Editar tudo desta box de uma vez</button>':''}</div></div>
     <h3>${lbl('pull')}${pen('lblboxes')}</h3>${Object.keys(got).length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
     <div class="table-wrap"><table class="pull-table"><thead><tr><th>${lbl('rar')}</th><th>${lbl('col')}</th><th>${lbl('cnt')}</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}${ed?pen('pullset',`data-r="${esc(r)}"`)+(got[r]!=null?pen('pulldel',`data-r="${esc(r)}"`).replace('✏️','🗑'):''):''}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>
-    ${ed?'<button class="soft-button" data-act="pulladd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar raridade ao pull rate</button>':''}`;
+    ${ed?'<button class="soft-button" data-act="pulladd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar raridade ao pull rate</button>':''}</div>`;
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 function openBox(b,push=true){
@@ -931,7 +935,7 @@ async function saveBox(k,val){
 }
 async function editBox(b){
   if(!S.admin||!db||!b)return;
-  const k=boxKey(b),has=!!S.boxes[k],I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},pull=I.pull||{};
+  const k=boxKey(b),has=!!S.boxes[k],I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},pull=I.pull||{},textStyle=I.textStyle||{};
   const rs=Object.keys(pull).sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
   let d=$('#boxDlg');if(!d){d=document.createElement('dialog');d.id='boxDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
   const ta=(id,rows,v)=>`<textarea class="control" id="${id}" rows="${rows}" style="height:auto;padding:10px">${esc(v)}</textarea>`;
@@ -942,8 +946,10 @@ async function editBox(b){
     <p class="muted">Cartas por pacote</p><input class="control" id="beCar" value="${esc(I.cartas??'')}">
     <p class="muted">Pull rate — uma raridade por linha. Ex.: <b>SSR: 1:2.25</b> ou <b>R: 3 por pacote</b></p>${ta('bePull',9,rs.map(r=>`${r}: ${pull[r]}`).join('\n'))}
     <p class="muted">Observações</p>${ta('beNota',4,I.nota||'')}
+    <p class="muted">Formatação do texto desta box</p><div class="txt-format-options"><label class="txt-color-option"><span>Cor do texto</span><input id="beTextColor" type="color" value="${/^#[\da-f]{6}$/i.test(textStyle.color||'')?textStyle.color:'#20384b'}"></label><label><input id="beThemeColor" type="checkbox" ${textStyle.color?'':'checked'}> Usar cor do tema</label><label><input id="beBold" type="checkbox" ${textStyle.bold?'checked':''}> <b>Negrito</b></label><label><input id="beItalic" type="checkbox" ${textStyle.italic?'checked':''}> <i>Itálico</i></label><label><input id="beUnderline" type="checkbox" ${textStyle.underline?'checked':''}> <u>Sublinhado</u></label></div>
     <p style="margin-top:12px"><button class="primary-button" id="beOk">Salvar</button> ${has?'<button class="soft-button" id="beReset" style="width:auto">Restaurar padrão</button> ':''}<button class="soft-button" id="beNo" style="width:auto">Cancelar</button></p></div>`;
   $('#beNo').onclick=()=>d.close();
+  const themeColor=$('#beThemeColor'),colorInput=$('#beTextColor');colorInput.disabled=themeColor.checked;themeColor.onchange=()=>colorInput.disabled=themeColor.checked;
   if(has)$('#beReset').onclick=async()=>{
     if(!confirm('Voltar às informações originais desta box?'))return;
     try{await F.updateDoc(F.doc(db,'meta','boxes'),{[k]:F.deleteField()});delete S.boxes[k];applyDates();drawBoxes();redraw();d.close();boxInfo(b);toast('Restaurado.')}
@@ -952,6 +958,7 @@ async function editBox(b){
     const num=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
     const val={},name=$('#beNome').value.trim(),pc=num($('#bePac').value),cc=num($('#beCar').value),nt=$('#beNota').value.trim(),pl={},bad=[];
     if(name&&name!==b)val.nome=name;
+    val.textStyle={color:themeColor.checked?'':colorInput.value,bold:$('#beBold').checked,italic:$('#beItalic').checked,underline:$('#beUnderline').checked};
     {const dt=$('#beDate').value.trim();if(dt&&dt!=dateOrig[b])val.data=dt}
     if(pc!==undefined)val.pacotes=pc;if(cc!==undefined)val.cartas=cc;
     for(const l of $('#bePull').value.split('\n')){if(!l.trim())continue;
