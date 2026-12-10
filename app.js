@@ -528,6 +528,7 @@ async function addShopOffer(){
 async function syncChecklistOffers(){
   const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;
   const button=$('[data-shop="sync-checklist"]');if(button){button.disabled=true;button.textContent='Sincronizando…'}
+  let stage='lendo checklist';
   try{
     const [collectionSnap,offersSnap]=await Promise.all([
       F.getDoc(F.doc(db,'colecoes',p.uid)),
@@ -536,23 +537,24 @@ async function syncChecklistOffers(){
     const owned=collectionSnap.data()?.q||{},current=new Map(offersSnap.docs.map(d=>{const offer=d.data();return [fx(offer.codigo||d.id),offer]}));
     const duplicates=new Map();
     for(const [rawCode,rawCount] of Object.entries(owned)){
-      const code=fx(rawCode),count=Number.parseInt(rawCount,10);
-      if(cards.has(code)&&Number.isInteger(count)&&count>1)duplicates.set(code,Math.min(999,count-1));
+      const cardCode=fx(rawCode),ownedCount=Number(rawCount);
+      if(cards.has(cardCode)&&Number.isInteger(ownedCount)&&ownedCount>1)duplicates.set(cardCode,Math.min(999,ownedCount-1));
     }
     const writes=[],next=new Map(current);let linked=0,retired=0;
-    for(const [code,quantity] of duplicates){
-      const old=current.get(code),offer={codigo:code,preco:old?.preco||0,quantidade,checklist:true};
-      writes.push(offer);next.set(code,offer);linked++;
+    for(const [cardCode,extraCount] of duplicates){
+      const old=current.get(cardCode),offer={codigo:cardCode,preco:old?.preco||0,quantidade:extraCount,checklist:true};
+      writes.push(offer);next.set(cardCode,offer);linked++;
     }
-    for(const [code,old] of current){
-      if(old.checklist===true&&!duplicates.has(code)&&Number(old.quantidade)!==0){
-        const offer={...old,codigo:code,quantidade:0,checklist:true};writes.push(offer);next.set(code,offer);retired++;
+    for(const [cardCode,old] of current){
+      if(old.checklist===true&&!duplicates.has(cardCode)&&Number(old.quantidade)!==0){
+        const offer={...old,codigo:cardCode,quantidade:0,checklist:true};writes.push(offer);next.set(cardCode,offer);retired++;
       }
     }
+    stage='salvando quantidades nos anúncios';
     for(let i=0;i<writes.length;i+=450){const batch=F.writeBatch(db);writes.slice(i,i+450).forEach(offer=>batch.set(F.doc(db,'lojas',p.uid,'ofertas',id(offer.codigo)),offer));await batch.commit()}
     SHOP.offers=[...next.values()];drawShopSeller();
     toast(linked?`${linked} carta${linked===1?'':'s'} sincronizada${linked===1?'':'s'}; confira e preencha os preços.${retired?` ${retired} sem repetidas foram pausadas.`:''}`:'Nenhuma repetida encontrada no checklist.');
-  }catch(err){console.error('Falha ao sincronizar repetidas do checklist:',err);toast(err?.code==='permission-denied'?'O Firebase recusou. Publique as regras atualizadas de firestore.rules no console do Firebase.':`Falha na sincronização (${err?.code||'erro'}): ${err?.message||'Confira sua conexão e tente novamente.'}`)}
+  }catch(err){console.error(`Falha ao sincronizar repetidas do checklist durante ${stage}:`,err);toast(err?.code==='permission-denied'?'O Firebase recusou. Publique as regras atualizadas de firestore.rules no console do Firebase.':`Falha ao ${stage} (${err?.code||'erro'}): ${err?.message||'Confira sua conexão e tente novamente.'}`)}
   finally{if(button?.isConnected){button.disabled=false;button.textContent='Sincronizar repetidas do checklist'}}
 }
 async function saveShopOffer(code){
