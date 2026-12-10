@@ -694,6 +694,14 @@
       .header-actions { flex-wrap:wrap; justify-content:flex-end; }
       .account-action { white-space:nowrap; }
     }
+    #boxes.box-detail-open > .welcome-editor-bar,
+    #boxes.box-detail-open > .welcome-card,
+    #boxes.box-detail-open > .blocos { display:none!important; }
+    .txt-format-options { display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); font-size:13px; }
+    .txt-format-options label { display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
+    .txt-format-options .txt-color-option { gap:9px; font-weight:650; }
+    .txt-color-option input[type="color"] { width:42px; height:34px; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--surface); cursor:pointer; }
+    .txt-color-option input[type="color"]:disabled { opacity:.45; cursor:not-allowed; }
   </style>
 </head>
 <body>
@@ -855,7 +863,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261210-fx03-mtr-l2"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-enter-og-preview1"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261210-fx03-mtr-l2"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-box-text-format1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>

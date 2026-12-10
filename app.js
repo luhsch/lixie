@@ -310,7 +310,7 @@ function openBox(b,push=true){
   el.querySelector('[data-k=q]').value='';
   el.querySelector('[data-k=r]').innerHTML=rarOpts(rarsOf(b),'');
   const bs=el.querySelector('[data-k=box]');bs.value=b;bs.hidden=true;
-  $('#boxList').hidden=true;$('#boxDetail').hidden=false;boxInfo(b);draw('boxcards');scrollTo(0,0);
+  $('#boxList').hidden=true;$('#boxDetail').hidden=false;$('#boxes').classList.add('box-detail-open');boxInfo(b);draw('boxcards');scrollTo(0,0);
 }
 $('#boxList').onclick=e=>{if(e.target.closest('[data-act],[data-bulk],label'))return;const t=e.target.closest('[data-box]');if(t)openBox(t.dataset.box)};
 $('#boxBack').onclick=()=>{if(history.state?.lixie&&history.state.box)history.back();else go('boxes')};
@@ -805,7 +805,7 @@ function drawBlocks(){
     let c=p.querySelector(':scope > .blocos');
     if(!c){c=document.createElement('div');c.className='blocos';const h=p.querySelector(':scope > .page-heading');h?h.after(c):p.prepend(c)}
     const L=S.txt[p.id+'_blocos']||[], at=i=>`data-page="${p.id}" data-i="${i}"`;
-    c.innerHTML=L.map((b,i)=>`<article class="bloco">${b.t?`<h3>${esc(b.t)}</h3>`:''}<p>${esc(b.p)}</p>${ed?`<div class="bloco-tools"><button class="soft-button" data-act="blocoedit" ${at(i)}>✏️ Editar</button><button class="soft-button" data-act="blocomove" data-d="-1" ${at(i)}>↑</button><button class="soft-button" data-act="blocomove" data-d="1" ${at(i)}>↓</button><button class="soft-button danger" data-act="blocodel" ${at(i)}>🗑 Apagar</button></div>`:''}</article>`).join('')
+    c.innerHTML=L.map((b,i)=>{const color=/^#[\da-f]{6}$/i.test(b.c||'')?b.c:'',style=[color?`color:${color}`:'',b.bold?'font-weight:700':'',b.italic?'font-style:italic':''].filter(Boolean).join(';');return `<article class="bloco">${b.t?`<h3${style?` style="${style}"`:''}>${esc(b.t)}</h3>`:''}<p${style?` style="${style}"`:''}>${esc(b.p)}</p>${ed?`<div class="bloco-tools"><button class="soft-button" data-act="blocoedit" ${at(i)}>✏️ Editar</button><button class="soft-button" data-act="blocomove" data-d="-1" ${at(i)}>↑</button><button class="soft-button" data-act="blocomove" data-d="1" ${at(i)}>↓</button><button class="soft-button danger" data-act="blocodel" ${at(i)}>🗑 Apagar</button></div>`:''}</article>`}).join('')
       +(ed?`<button class="subtab" data-act="blocoadd" data-page="${p.id}">➕ Adicionar texto</button>`:'');
   });
 }
@@ -814,13 +814,14 @@ function refreshAdmin(){
   updateWelcome();drawTexts();drawBlocks();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b);
 }
 function setEdit(on){S.edit=on;redraw();drawBoxes();refreshAdmin()}
-function textDlg({head,title,body,showTitle,extra,hint}){return new Promise(res=>{
+function textDlg({head,title,body,showTitle,extra,hint,color,bold,italic}){return new Promise(res=>{
   let d=$('#txtDlg');if(!d){d=document.createElement('dialog');d.id='txtDlg';document.body.append(d)}
   d.innerHTML=`<div class="account-card" style="width:min(520px,90vw)"><h3>${esc(head)}</h3>${showTitle?`<input class="control" id="tdT" maxlength="120" placeholder="Título (opcional)" value="${esc(title||'')}" style="margin-bottom:8px">`:''}
-    <textarea class="control" id="tdB" rows="7" placeholder="Texto" style="height:auto;padding:10px">${esc(body||'')}</textarea>${hint?`<p class="muted">${esc(hint)}</p>`:''}
+    <textarea class="control" id="tdB" rows="7" placeholder="Texto" style="height:auto;padding:10px">${esc(body||'')}</textarea>${showTitle?`<div class="txt-format-options"><label class="txt-color-option"><span>Cor do texto</span><input id="tdColor" type="color" value="${/^#[\da-f]{6}$/i.test(color||'')?color:'#20384b'}"></label><label><input id="tdThemeColor" type="checkbox" ${color?'':'checked'}> Usar cor do tema</label><label><input id="tdBold" type="checkbox" ${bold?'checked':''}> <b>Negrito</b></label><label><input id="tdItalic" type="checkbox" ${italic?'checked':''}> <i>Itálico</i></label></div>`:''}${hint?`<p class="muted">${esc(hint)}</p>`:''}
     <p style="margin-top:12px"><button class="primary-button" id="tdOk">Salvar</button> ${extra?`<button class="soft-button danger" id="tdX" style="width:auto">${esc(extra)}</button> `:''}<button class="soft-button" id="tdNo" style="width:auto">Cancelar</button></p></div>`;
   let done=false;const fin=v=>{if(done)return;done=true;d.close();res(v)};
-  $('#tdOk').onclick=()=>fin({title:$('#tdT')?.value.trim()||'',body:$('#tdB').value.trim()});
+  const themeColor=$('#tdThemeColor'),colorInput=$('#tdColor');if(themeColor&&colorInput){colorInput.disabled=themeColor.checked;themeColor.onchange=()=>colorInput.disabled=themeColor.checked}
+  $('#tdOk').onclick=()=>fin({title:$('#tdT')?.value.trim()||'',body:$('#tdB').value.trim(),color:themeColor?.checked?'':colorInput?.value||'',bold:$('#tdBold')?.checked||false,italic:$('#tdItalic')?.checked||false});
   if(extra)$('#tdX').onclick=()=>fin({extra:1});
   $('#tdNo').onclick=()=>fin(null);d.oncancel=()=>fin(null);d.showModal();
 })}
@@ -834,8 +835,8 @@ async function textAct(b,act){
       return drawTexts();
     }
     const page=b.dataset.page,i=+b.dataset.i,L=[...(S.txt[page+'_blocos']||[])];
-    if(act=='blocoadd'){const r=await textDlg({head:'Novo texto',showTitle:true});if(!r||!(r.title||r.body))return;L.push({t:r.title,p:r.body})}
-    else if(act=='blocoedit'){const x=L[i],r=await textDlg({head:'Editar texto',showTitle:true,title:x.t,body:x.p,extra:'Apagar'});if(!r)return;if(r.extra)L.splice(i,1);else L[i]={t:r.title,p:r.body}}
+    if(act=='blocoadd'){const r=await textDlg({head:'Novo texto',showTitle:true});if(!r||!(r.title||r.body))return;L.push({t:r.title,p:r.body,c:r.color,bold:r.bold,italic:r.italic})}
+    else if(act=='blocoedit'){const x=L[i],r=await textDlg({head:'Editar texto',showTitle:true,title:x.t,body:x.p,color:x.c,bold:x.bold,italic:x.italic,extra:'Apagar'});if(!r)return;if(r.extra)L.splice(i,1);else L[i]={t:r.title,p:r.body,c:r.color,bold:r.bold,italic:r.italic}}
     else if(act=='blocodel'){if(!confirm('Apagar este texto?'))return;L.splice(i,1)}
     else if(act=='blocomove'){const j=i+ +b.dataset.d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
     await saveTxt({[page+'_blocos']:L});S.txt[page+'_blocos']=L;cacheText();drawBlocks();
@@ -966,7 +967,7 @@ async function editBox(b){
 
 function showPage(p,scroll=true){
   const page=document.getElementById(p);if(!page)return;
-  S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;
+  S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;$('#boxes').classList.remove('box-detail-open');
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x===page));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));
   if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos');if(p=='loja')drawStore();
