@@ -1,4 +1,4 @@
-const CACHE_NAME='lixie-pwa-v24';
+const CACHE_NAME='lixie-pwa-v25';
 const BASE=self.registration.scope;
 const OFFLINE=new URL('./offline.html',BASE).href;
 const CORE=[
