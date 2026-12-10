@@ -251,13 +251,14 @@
     .account-moderator #users { margin-top:0; }
     .account-card h4 { margin:20px 0 8px; color:var(--accent-dark); font-size:14px; }
     .account-card .chips { align-items:center; gap:10px; margin:12px 0 14px; }
-    .account-box-progress-section { margin:20px 0 16px; }
+    .account-box-progress-section { margin:20px 0 18px; }
     .account-box-progress-toggle { display:flex; width:100%; min-height:40px; align-items:center; justify-content:space-between; gap:10px; margin:0; padding:8px 12px; border:1px solid var(--line); border-radius:11px; background:var(--surface); color:var(--ink); cursor:pointer; text-align:left; font:inherit; font-size:14px; font-weight:700; appearance:none; -webkit-appearance:none; }
     .account-box-progress-toggle:hover { border-color:#9bc9e7; background:var(--accent-soft); color:var(--accent-dark); }
     .account-box-progress-toggle:focus-visible { outline:3px solid color-mix(in srgb,var(--accent-dark) 32%,transparent); outline-offset:2px; }
     .account-box-progress-chevron { color:var(--accent-dark); font-size:19px; line-height:1; }
-    .account-box-progress-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:9px; }
-    .account-box-progress { min-width:0; padding:10px 11px; border:1px solid var(--line); border-radius:11px; background:color-mix(in srgb,var(--accent-soft) 36%,var(--surface)); }
+    .account-box-progress-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+    .account-box-progress-grid:not([hidden]) { margin-top:11px; }
+    .account-box-progress { min-width:0; padding:12px; border:1px solid var(--line); border-radius:11px; background:color-mix(in srgb,var(--accent-soft) 36%,var(--surface)); }
     .account-box-progress-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
     .account-box-progress-head b { overflow:hidden; color:var(--ink); font-size:12px; text-overflow:ellipsis; }
     .account-box-progress-head span { flex:none; color:var(--accent-dark); font-size:12px; font-weight:800; }
@@ -266,6 +267,12 @@
     .account-box-progress p { margin:0; color:var(--muted); font-size:11px; }
     .account-card #out { min-width:88px; }
     .account-card #users { margin-top:14px; }
+    .account-login-form { display:grid; gap:12px; }
+    .account-login-form > p { margin:0; }
+    .account-login-fields { display:grid; gap:9px; }
+    .account-login-actions { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+    .account-login-actions button { width:auto; margin:0; }
+    .account-login-form > p:has(#forgot) { margin:2px 0 0; }
     dialog::backdrop { background:#12283b96; backdrop-filter:blur(5px); }
     dialog .account-card { max-height:90vh; overflow:auto; box-shadow:0 20px 65px #081e2b45; }
     dialog .account-card .control { margin-bottom:10px; }
@@ -627,6 +634,10 @@
     .thread-content form { display:flex; gap:8px; margin-top:12px; }
     .thread-content form .control { min-width:0; }
     .thread-content form .soft-button { width:auto; flex:0 0 auto; }
+    .shop-admin-order-note { margin:12px 0 0; color:var(--muted); font-size:12px; }
+    .shop-seller-actions .shop-order-button { width:38px; min-width:38px; padding:7px; }
+    .shop-seller-actions .shop-order-button { flex:0 0 38px; }
+    .shop-seller-actions .shop-order-button:disabled { opacity:.38; cursor:not-allowed; }
     @media(max-width:760px) { .question-layout { grid-template-columns:1fr; } .question-compose-card { position:static; } }
     @media(max-width:560px) { .theme-picker { right:14px; bottom:14px; } .theme-picker-toggle { width:54px; height:54px; } .theme-picker-menu { bottom:64px; } .toast { bottom:76px; } .question-compose-card,.question-list { padding:17px; } .thread-content form { flex-direction:column; } }
     @media(prefers-reduced-motion:reduce) { .theme-picker-toggle,.theme-face-grid button { transition:none; } }
@@ -863,7 +874,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261210-fx03-mtr-l2"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-box-note-format3"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-spacing-sort-answers"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>

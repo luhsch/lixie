@@ -47,7 +47,7 @@ const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');l
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
-const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
+const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
@@ -83,7 +83,7 @@ function setup(v){
     draw(v)};
   el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
   el.querySelector('.order').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;
-    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date','qty']:['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
+    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date','qty']:v=='boxcards'?['rar','price','date','hearts']:['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
     else f.dir=f.dir=='asc'?'desc':'asc';
     f.n=60;draw(v)};
 }
@@ -99,11 +99,12 @@ function draw(v){
     &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
   if(v=='checklist'&&f.by=='price')f.by='rar';
   const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
-  ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data',qty:'Quantidade'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
+  ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data',qty:'Quantidade',hearts:'Corações'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
   const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r)-rarRank(b.r):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r)-rarRank(b.r)};
   const byDate=(a,b)=>(a.d-b.d)*dm||(a.bi-b.bi)*dm||rarRank(a.r)-rarRank(b.r);
   const byQuantity=(a,b)=>((S.own[a.code]||0)-(S.own[b.code]||0))*dm||rarRank(a.r)-rarRank(b.r);
-  const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
+  const byHearts=(a,b)=>((S.hearts[id(a.code)]||0)-(S.hearts[id(b.code)]||0))*dm||rarRank(a.r)-rarRank(b.r);
+  const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:f.by=='hearts'?byHearts:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
   L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
@@ -264,7 +265,7 @@ document.addEventListener('click',async e=>{
     if(!S.user)return toast('Ainda conectando…');
     if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
-      on?S.wish.add(code):S.wish.delete(code);setHeartUI(code,on);b.disabled=false;return}
+      on?S.wish.add(code):S.wish.delete(code);setHeartUI(code,on);b.disabled=false;if(S.f.boxcards.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards');return}
     const before=S.own[code]||0,q=Math.max(0,before+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];
     const statusFits=n=>{const filter=S.f.checklist.st;return !filter||(filter=='miss'?!n:filter=='has'?n>0:n>1)};
     if(S.f.checklist.by=='qty'||S.f.checklist.st&&statusFits(before)!==statusFits(q))draw('checklist');else setOwnedUI(code,q);
@@ -327,8 +328,8 @@ function account(first=false){
   const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';
   if(!db){el.innerHTML='<p>Configure o Firebase em config.js para ativar as contas.</p>';return}
   if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
-  el.innerHTML=`<form class="account-card"><p>A conta é opcional.</p><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}
-  <button class="primary-button">${first?'Criar conta':'Entrar'}</button> <button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
+  el.innerHTML=`<form class="account-card account-login-form"><p>A conta é opcional.</p><div class="account-login-fields"><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}</div>
+  <div class="account-login-actions"><button class="primary-button">${first?'Criar conta':'Entrar'}</button><button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button></div>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
     b.innerHTML='<p>Chame um admin no Discord e informe o seu usuário.</p>'+(L.map(x=>`<p>${x.id?`<a href="https://discord.com/users/${esc(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>`:esc(x.nome)}</p>`).join('')||'<p>Contato ainda não cadastrado.</p>')};
   el.querySelector('.soft-button').onclick=()=>account(!first);
@@ -414,7 +415,8 @@ async function drawStore(){
   if(SHOP.page==='seller'&&SHOP.sellerId)return drawShopSeller();
   el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor, carta ou box</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Código, box, personagem ou vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
   try{
-    const snap=await F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true)));
+    const [snap,orderSnap]=await Promise.all([F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true))),F.getDoc(F.doc(db,'meta','sellerOrder'))]);
+    SHOP.sellerOrder=Array.isArray(orderSnap.data()?.uids)?orderSnap.data().uids:[];
     SHOP.profiles=snap.docs.map(d=>({uid:d.id,...d.data()}));
     const rows=await Promise.all(SHOP.profiles.map(async p=>{try{const offers=await F.getDocs(F.collection(db,'lojas',p.uid,'ofertas'));return {p,offers:offers.docs.map(d=>d.data())}}catch{return {p,offers:[]}}}));
     SHOP.profileOffers=Object.fromEntries(rows.map(({p,offers})=>[p.uid,offers]));
@@ -423,16 +425,30 @@ async function drawStore(){
 }
 function renderShopDirectory(){
   const out=$('#shopSellers');if(!out)return;
-  const q=norm(SHOP.sellerQuery),rows=SHOP.directoryRows.map(({p,offers})=>{
+  const q=norm(SHOP.sellerQuery),orderedRows=orderedShopRows(),rows=orderedRows.map(({p,offers})=>{
     const matches=q?offers.filter(o=>Number(o.quantidade)>0&&Number(o.preco)>0&&(()=>{const c=shopCard(o.codigo),boxesOfCard=(c?.boxes||[]).flatMap(b=>[b,boxDisplayName(b)]);return [o.codigo,c?.n,...boxesOfCard].some(value=>norm(value||'').includes(q))})()):[];
     return {p,offers,matches,nameMatch:!q||norm(p.nome||'').includes(q)};
   }).filter(row=>row.nameMatch||row.matches.length>0);
-  out.innerHTML=rows.length?`<p class="shop-result-count">${rows.length} ${rows.length===1?'vendedor encontrado':'vendedores encontrados'}</p>${rows.map(({p,offers,matches})=>shopSellerCard(p,offers,matches)).join('')}`:SHOP.directoryRows.length?'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">⌕</div><h3>Nenhum resultado encontrado</h3><p>Tente outro código, personagem, nome de vendedor ou box.</p></div></div>':'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Ainda não há vendedores</h3><p>Quando os primeiros vendedores forem aprovados, os anúncios aparecerão aqui.</p></div></div>';
+  out.innerHTML=rows.length?`${S.admin?'<p class="shop-admin-order-note">Admin: use as setas para mudar a ordem dos vendedores.</p>':''}<p class="shop-result-count">${rows.length} ${rows.length===1?'vendedor encontrado':'vendedores encontrados'}</p>${rows.map(({p,offers,matches})=>shopSellerCard(p,offers,matches)).join('')}`:SHOP.directoryRows.length?'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">⌕</div><h3>Nenhum resultado encontrado</h3><p>Tente outro código, personagem, nome de vendedor ou box.</p></div></div>':'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Ainda não há vendedores</h3><p>Quando os primeiros vendedores forem aprovados, os anúncios aparecerão aqui.</p></div></div>';
+}
+function orderedShopRows(){
+  const rank=new Map(SHOP.sellerOrder.map((uid,i)=>[uid,i]));
+  return [...SHOP.directoryRows].sort((a,b)=>(rank.get(a.p.uid)??Number.MAX_SAFE_INTEGER)-(rank.get(b.p.uid)??Number.MAX_SAFE_INTEGER)||(a.p.nome||'').localeCompare(b.p.nome||'','pt-BR'));
+}
+async function reorderShopSeller(uid,delta){
+  if(!S.admin||!uid)return;
+  const rows=orderedShopRows(),from=rows.findIndex(row=>row.p.uid===uid),to=from+delta;
+  if(from<0||to<0||to>=rows.length)return;
+  [rows[from],rows[to]]=[rows[to],rows[from]];
+  const uids=rows.map(row=>row.p.uid);
+  try{await F.setDoc(F.doc(db,'meta','sellerOrder'),{uids,atualizado:F.serverTimestamp()});SHOP.sellerOrder=uids;renderShopDirectory()}
+  catch(err){console.error('Falha ao reordenar vendedores:',err);toast('Não foi possível salvar a ordem dos vendedores.')}
 }
 function shopSellerCard(p,offers,matches=[]){
   const owner=S.user?.uid===p.uid;
+  const ordered=orderedShopRows(),position=ordered.findIndex(row=>row.p.uid===p.uid);
   const matchedMarkup=matches.length?`<div class="shop-match-list"><b>${matches.length} ${matches.length===1?'carta corresponde':'cartas correspondem'} à busca</b><div>${matches.slice(0,4).map(o=>{const c=shopCard(o.codigo);return `<span>${esc(o.codigo)} · ${esc(c?.n||'Carta')}${c?.boxes?.[0]?` · ${esc(boxDisplayName(c.boxes[0]))}`:''}</span>`}).join('')}${matches.length>4?`<span>+ ${matches.length-4} outras</span>`:''}</div></div>`:'';
-  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${validShopContact(p.contato)?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div></div>${matchedMarkup}<div class="shop-seller-actions"><button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}${S.admin?`<button class="soft-button danger" data-shop="admin-delete-shop" data-uid="${esc(p.uid)}">Excluir loja</button>`:''}</div></article>`
+  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${validShopContact(p.contato)?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div></div>${matchedMarkup}<div class="shop-seller-actions">${S.admin?`<button class="soft-button shop-order-button" data-shop="reorder-seller" data-uid="${esc(p.uid)}" data-delta="-1" aria-label="Mover ${esc(p.nome)} para cima" title="Mover para cima" ${position<=0?'disabled':''}>↑</button><button class="soft-button shop-order-button" data-shop="reorder-seller" data-uid="${esc(p.uid)}" data-delta="1" aria-label="Mover ${esc(p.nome)} para baixo" title="Mover para baixo" ${position>=ordered.length-1?'disabled':''}>↓</button>`:''}<button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}${S.admin?`<button class="soft-button danger" data-shop="admin-delete-shop" data-uid="${esc(p.uid)}">Excluir loja</button>`:''}</div></article>`
 }
 async function openShopSeller(uid,manage=false){
   if(!uid)return toast('Não foi possível identificar o anúncio. Volte à Loja e tente novamente.');
@@ -682,6 +698,7 @@ function shopChange(e){
 async function shopClick(e){
   const b=e.target.closest('[data-shop]');if(!b)return;const act=b.dataset.shop,code=b.dataset.code;
   if(act==='request')return openShopRequest();
+  if(act==='reorder-seller')return reorderShopSeller(b.dataset.uid,Number(b.dataset.delta));
   if(act==='open')return openShopSeller(b.dataset.uid,false);
   if(act==='manage'){const uid=b.dataset.uid||SHOP.sellerId;if(SHOP.page==='seller'&&SHOP.sellerId===uid){SHOP.manage=!SHOP.manage;return drawShopSeller()}return openShopSeller(uid,true)}
   if(act==='back'){SHOP.page='list';SHOP.sellerId='';SHOP.manage=false;return drawStore()}
@@ -765,9 +782,16 @@ async function qa(){
   const msg=texto=>({texto,adm:S.admin,nome:S.user.anon?(S.nome?.trim()||'Anônimo'):S.user.nome,uid:S.user.uid,t:F.serverTimestamp()});
   $('#ask').onsubmit=async e=>{e.preventDefault();const w=F.writeBatch(db);w.set(F.doc(F.collection(db,'perguntas')),msg(e.target[0].value.trim()));w.set(F.doc(db,'limites',S.user.uid),{t:F.serverTimestamp()});
     try{await w.commit();qa()}catch{toast('Você já perguntou na última hora.')}};
-  el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async function open(){const col=F.collection(db,'perguntas',b.dataset.q,'respostas'),r=await F.getDocs(F.query(col,F.orderBy('t')));
-    const box=b.closest('.question-row').querySelector('.thread-content');box.innerHTML=r.docs.map(d=>`<div class="thread-entry"><b>${esc(d.data().nome)}${d.data().adm?' · admin':''}</b>: ${esc(d.data().texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>';
-    box.querySelector('form').onsubmit=async e=>{e.preventDefault();await F.addDoc(col,msg(e.target[0].value.trim()));open()}});
+  el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async function open(force=false){
+    const box=b.closest('.question-row').querySelector('.thread-content');
+    if(!force&&box.dataset.loaded==='true'){box.replaceChildren();box.dataset.loaded='false';b.textContent='✧ Ver respostas e responder';b.setAttribute('aria-expanded','false');return}
+    const col=F.collection(db,'perguntas',b.dataset.q,'respostas');b.disabled=true;
+    try{const r=await F.getDocs(F.query(col,F.orderBy('t')));
+      box.innerHTML=r.docs.map(d=>`<div class="thread-entry"><b>${esc(d.data().nome)}${d.data().adm?' · admin':''}</b>: ${esc(d.data().texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>';
+      box.dataset.loaded='true';b.textContent='⌃ Ocultar respostas';b.setAttribute('aria-expanded','true');
+      box.querySelector('form').onsubmit=async e=>{e.preventDefault();const input=e.target.querySelector('input');if(!input.value.trim())return;const submit=e.target.querySelector('button');submit.disabled=true;try{await F.addDoc(col,msg(input.value.trim()));await open(true)}catch(err){console.error(err);submit.disabled=false;toast('Não foi possível enviar a resposta.')}}
+    }catch(err){console.error(err);toast('Não foi possível carregar as respostas.')}finally{b.disabled=false}
+  });
 }
 
 /* ===== edição de textos e informações pelo admin (salvo no Firestore, em meta/textos e meta/boxes) ===== */
@@ -1033,7 +1057,7 @@ if(FIREBASE.apiKey){
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;const ap=app.initializeApp(FIREBASE);db=F.getFirestore(ap);auth=A.getAuth(ap);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>fn(d.id,d.data()));redraw()},outage);
-  F.onSnapshot(F.collection(db,'coracoes'),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)})},outage);F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
+  F.onSnapshot(F.collection(db,'coracoes'),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)});if(S.f.boxcards?.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards')},outage);F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{if(!s.metadata.fromCache)recovered();S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>{const saved=S.names[nk(c.code)]??c.o,fix=CARD_CHARACTER_NAMES[c.code];c.n=fix&&(/Peaks of Peril, S\.08, Ep\.23/i.test(saved)||/travel-map scene card 01/i.test(saved))?fix:saved});redraw()},outage);
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()},outage);
