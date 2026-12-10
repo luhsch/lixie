@@ -481,8 +481,8 @@ async function saveShopProfile(){
   const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;
   const name=$('#spName')?.value.trim()||'',contact=$('#spContact')?.value.trim()||'',bio=$('#spBio')?.value.trim()||'',trade=$('#spTrade')?.value==='yes';if(!name)return toast('Informe o nome público.');if(!validShopContact(contact))return toast('Informe um número de WhatsApp válido com DDD.');
   const highlights=[...document.querySelectorAll('[data-shop-feature]:checked')].map(x=>x.dataset.shopFeature);if(highlights.length>3)return toast('Você pode destacar até três cartas.');
-  try{const val={nome:name,contato,aceitaTroca:trade,apresentacao:bio,foto:SHOP.pendingPhoto||p.foto||'',destaques:highlights,ativo:true,atualizado:F.serverTimestamp()};await F.setDoc(F.doc(db,'lojas',p.uid),val,{merge:true});SHOP.profile={...p,...val};SHOP.pendingPhoto='';drawShopSeller();toast('Perfil atualizado.')}
-  catch(err){console.error('Falha ao salvar perfil da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a gravação do perfil. Confira as regras publicadas.':'Não foi possível salvar o perfil.')}
+  try{const foto=SHOP.pendingPhoto||p.foto||'';if(foto.length>400000)return toast('A foto salva é grande demais. Escolha uma imagem menor e tente novamente.');const val={nome,contato,aceitaTroca:trade,apresentacao:bio,foto,destaques:highlights,ativo:true,atualizado:F.serverTimestamp()};await F.setDoc(F.doc(db,'lojas',p.uid),val);SHOP.profile={...val,uid:p.uid};SHOP.pendingPhoto='';drawShopSeller();toast('Perfil atualizado.')}
+  catch(err){console.error('Falha ao salvar perfil da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase recusou a gravação. Confira se as regras da Loja foram publicadas.':`Falha ao salvar o perfil (${err?.code||'erro'}). Confira os campos e tente novamente.`)}
 }
 async function addShopOffer(){
   const p=SHOP.profile,codes=[...new Set(SHOP.pickedCodes)];if(!p||!(S.admin||S.user?.uid===p.uid)||!codes.length)return toast('Pesquise e selecione uma ou mais cartas primeiro.');

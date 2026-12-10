@@ -142,10 +142,11 @@
     .shop-product-actions { display:flex; flex-wrap:wrap; gap:7px; }
     .shop-product-row .shop-feature-check { grid-column:2/4; display:flex; align-items:center; gap:7px; font-size:11px; font-weight:500; }
     .shop-wanted-row { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
-    .shop-card-grid { grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); margin-top:12px; }
-    .shop-card-controls { display:flex; align-items:center; gap:8px; margin-top:12px; }
-    .shop-card-controls .control { width:76px; }
-    .shop-card-controls .soft-button { flex:1; }
+    .shop-card-grid { grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); margin:12px 4px 18px; }
+    .shop-card-grid + .shop-seller-actions { margin:16px 4px 0; }
+    .shop-card-controls { display:grid; grid-template-columns:minmax(68px,76px) minmax(0,1fr); align-items:center; gap:8px; margin-top:12px; }
+    .shop-card-controls .control { width:100%; min-width:0; box-sizing:border-box; padding-inline:8px; }
+    .shop-card-controls .soft-button { width:100%; min-width:0; padding-inline:7px; font-size:12px; white-space:nowrap; }
     .shop-note { margin:9px 0; color:var(--muted); font-size:12px; line-height:1.55; }
     .shop-summary { display:grid; gap:8px; margin:14px 0; }
     .shop-summary-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:13px; }
@@ -804,7 +805,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-shop-contact-bulk4"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-shop-profile-save-spacing5"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
