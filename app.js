@@ -47,7 +47,7 @@ const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');l
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
-const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
+const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
@@ -405,20 +405,28 @@ async function drawStore(){
   if(logged)try{request=(await F.getDoc(F.doc(db,'solicitacoes_loja',S.user.uid))).data()||null}catch{}
   SHOP.request=request;
   if(SHOP.page==='seller'&&SHOP.sellerId)return drawShopSeller();
-  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
+  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Digite o nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
   try{
     const snap=await F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true)));
     SHOP.profiles=snap.docs.map(d=>({uid:d.id,...d.data()}));
     const rows=await Promise.all(SHOP.profiles.map(async p=>{try{const offers=await F.getDocs(F.collection(db,'lojas',p.uid,'ofertas'));return {p,offers:offers.docs.map(d=>d.data())}}catch{return {p,offers:[]}}}));
     SHOP.profileOffers=Object.fromEntries(rows.map(({p,offers})=>[p.uid,offers]));
     await Promise.all(rows.flatMap(({p,offers})=>(p.destaques||[]).map(code=>{const k=id(code);if(S.cache[k])return Promise.resolve();return F.getDoc(F.doc(db,'imagens',fotoKey(k))).then(d=>{S.cache[k]=d.data()?.img||''}).catch(()=>{})})))
-    const out=$('#shopSellers');if(!out)return;
-    out.innerHTML=rows.length?rows.map(({p,offers})=>shopSellerCard(p,offers)).join(''):'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Ainda não há vendedores</h3><p>Quando os primeiros vendedores forem aprovados, os anúncios aparecerão aqui.</p></div></div>';
+    SHOP.directoryRows=rows;renderShopDirectory();
   }catch(err){console.error(err);const out=$('#shopSellers');if(out)out.innerHTML='<p class="muted">Não foi possível carregar a Loja.</p>'}
 }
+function renderShopDirectory(){
+  const out=$('#shopSellers');if(!out)return;
+  const q=norm(SHOP.sellerQuery),rows=SHOP.directoryRows.filter(({p})=>!q||norm(p.nome||'').includes(q));
+  out.innerHTML=rows.length?`<p class="shop-result-count">${rows.length} ${rows.length===1?'vendedor encontrado':'vendedores encontrados'}</p>${rows.map(({p,offers})=>shopSellerCard(p,offers)).join('')}`:SHOP.directoryRows.length?'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">⌕</div><h3>Nenhum vendedor encontrado</h3><p>Tente pesquisar por outro nome.</p></div></div>':'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Ainda não há vendedores</h3><p>Quando os primeiros vendedores forem aprovados, os anúncios aparecerão aqui.</p></div></div>';
+}
+function shopFeaturedMarkup(p,offers){
+  const featured=(p.destaques||[]).map(code=>offers.find(o=>o.codigo===code)).filter(o=>o&&o.quantidade>0).slice(0,3);
+  return featured.length?`<div class="shop-featured" aria-label="Cartas em destaque">${featured.map(o=>{const c=shopCard(o.codigo),photo=c?(S.cache[id(c.code)]||`img/${id(c.code)}.png`):'';return `<div class="shop-feature"><div class="shop-feature-image"><span class="shop-feature-placeholder">${esc(o.codigo)}</span>${photo?`<img src="${esc(photo)}" alt="${esc(c?.n||o.codigo)}" loading="lazy" onerror="this.remove()">`:''}</div><span>${esc(o.codigo)}</span><span>${shopMoney(o.preco)}</span></div>`}).join('')}</div>`:'<div></div>';
+}
 function shopSellerCard(p,offers){
-  const featured=(p.destaques||[]).map(code=>offers.find(o=>o.codigo===code)).filter(o=>o&&o.quantidade>0).slice(0,3),owner=S.user?.uid===p.uid;
-  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${validShopContact(p.contato)?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div>${featured.length?`<div class="shop-featured">${featured.map(o=>{const c=shopCard(o.codigo),photo=c?S.cache[id(c.code)]:'';return `<div class="shop-feature">${photo?`<img src="${esc(photo)}" alt="">`:`<div class="shop-feature-placeholder">${esc(o.codigo)}</div>`}<span>${esc(o.codigo)}</span><span>${shopMoney(o.preco)}</span></div>`}).join('')}</div>`:'<div></div>'}</div><div class="shop-seller-actions"><button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}${S.admin?`<button class="soft-button danger" data-shop="admin-delete-shop" data-uid="${esc(p.uid)}">Excluir loja</button>`:''}</div></article>`
+  const owner=S.user?.uid===p.uid;
+  return `<article class="shop-seller"><div class="shop-seller-main"><div class="shop-avatar">${p.foto?`<img src="${esc(p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${validShopContact(p.contato)?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div>${shopFeaturedMarkup(p,offers)}</div><div class="shop-seller-actions"><button class="primary-button" data-shop="open" data-uid="${esc(p.uid)}">Ver cartas</button>${owner||S.admin?`<button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">Editar anúncio</button>`:''}${S.admin?`<button class="soft-button danger" data-shop="admin-delete-shop" data-uid="${esc(p.uid)}">Excluir loja</button>`:''}</div></article>`
 }
 async function openShopSeller(uid,manage=false){
   if(!uid)return toast('Não foi possível identificar o anúncio. Volte à Loja e tente novamente.');
@@ -433,7 +441,7 @@ function drawShopSeller(){
   const el=$('#storeContent'),p=SHOP.profile;if(!el||!p)return;
   if(!p.aceitaTroca)SHOP.mode='Venda';
   const own=S.user?.uid===p.uid,canEdit=own||S.admin;
-  el.innerHTML=`<button class="soft-button" data-shop="back">← Voltar à Loja</button><div class="shop-panel shop-detail" style="margin-top:14px"><div class="shop-seller-main shop-detail-main"><div class="shop-avatar">${p.foto?`<img src="${esc(SHOP.pendingPhoto||p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${validShopContact(p.contato)?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div></div>${canEdit?`<div class="shop-seller-actions shop-detail-actions"><button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">${SHOP.manage?'Ver anúncio':'Editar anúncio'}</button></div>`:''}
+  el.innerHTML=`<button class="soft-button" data-shop="back">← Voltar à Loja</button><div class="shop-panel shop-detail" style="margin-top:14px"><div class="shop-seller-main shop-detail-main"><div class="shop-avatar">${p.foto?`<img src="${esc(SHOP.pendingPhoto||p.foto)}" alt="">`:esc((p.nome||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(p.nome)}</h3><p>Aceito troca: <b>${p.aceitaTroca?'sim':'não'}</b></p>${validShopContact(p.contato)?`<button class="shop-contact-link" data-shop="contact" data-uid="${esc(p.uid)}">Contato</button>`:'<p><span class="muted">Contato indisponível</span></p>'}${p.apresentacao?`<p>${esc(p.apresentacao)}</p>`:''}</div>${shopFeaturedMarkup(p,SHOP.offers)}</div>${canEdit?`<div class="shop-seller-actions shop-detail-actions"><button class="soft-button" data-shop="manage" data-uid="${esc(p.uid)}">${SHOP.manage?'Ver anúncio':'Editar anúncio'}</button></div>`:''}
   ${SHOP.manage&&canEdit?drawShopManager(p):`${p.aceitaTroca?`<div class="shop-subnav"><button class="subtab ${SHOP.mode==='Venda'?'active':''}" data-shop="mode" data-mode="Venda">Venda</button><button class="subtab ${SHOP.mode==='Troca'?'active':''}" data-shop="mode" data-mode="Troca">Troca</button></div>`:''}${SHOP.mode==='Venda'?drawShopSales():drawShopTrade()}`}</div>`;
   if(!SHOP.manage)renderShopResults();
 }
@@ -577,6 +585,7 @@ async function addShopWanted(){
 async function removeShopWanted(code){const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;try{await F.deleteDoc(F.doc(db,'lojas',p.uid,'quer',id(code)));SHOP.wantedCards=SHOP.wantedCards.filter(c=>c.codigo!==code);drawShopSeller()}catch(err){console.error('Falha ao remover carta procurada na Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a remoção. Confira as regras publicadas.':'Não foi possível remover a carta.')}}
 function shopInput(e){
   if(e.target.matches('[data-shop-search]')){SHOP.q=e.target.value;renderShopResults()}
+  if(e.target.matches('[data-shop-seller-search]')){SHOP.sellerQuery=e.target.value;renderShopDirectory()}
   if(e.target.matches('[data-shop-code-search]'))renderShopCodeSuggestions(e.target.value);
 }
 function shopChange(e){
