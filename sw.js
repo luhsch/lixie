@@ -1,4 +1,4 @@
-const CACHE_NAME='lixie-pwa-v1';
+const CACHE_NAME='lixie-pwa-v3';
 const BASE=self.registration.scope;
 const OFFLINE=new URL('./offline.html',BASE).href;
 const CORE=[
@@ -10,7 +10,10 @@ const CORE=[
 ];
 
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(async cache=>{
+    await Promise.all(CORE.map(async url=>{try{await cache.add(url)}catch(error){console.warn('Falha ao preparar cache:',url,error)}}));
+    await self.skipWaiting();
+  }));
 });
 
 self.addEventListener('activate',event=>{
