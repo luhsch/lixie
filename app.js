@@ -406,7 +406,7 @@ async function contactShopSeller(mode,uid=''){
 }
 async function drawStore(){
   const el=$('#storeContent');if(!el)return;
-  if(!el.dataset.bound){el.dataset.bound='1';el.addEventListener('click',shopClick);el.addEventListener('input',shopInput);el.addEventListener('change',shopChange)}
+  if(!el.dataset.bound){el.dataset.bound='1';el.addEventListener('click',shopClick);el.addEventListener('input',shopInput);el.addEventListener('change',shopChange);el.addEventListener('keydown',shopKeydown)}
   if(!db){el.innerHTML='<div class="shop-banner"><div><b>Loja temporariamente indisponível</b><p>Não foi possível conectar ao Firebase. Tente novamente mais tarde.</p></div></div>';return}
   const logged=S.user&&!S.user.anon;let request=null;
   if(logged)try{request=(await F.getDoc(F.doc(db,'solicitacoes_loja',S.user.uid))).data()||null}catch{}
@@ -668,6 +668,11 @@ function shopInput(e){
   if(e.target.matches('[data-shop-search]')){SHOP.q=e.target.value;renderShopResults()}
   if(e.target.matches('[data-shop-seller-search]')){SHOP.sellerQuery=e.target.value;renderShopDirectory()}
   if(e.target.matches('[data-shop-code-search]'))renderShopCodeSuggestions(e.target.value);
+}
+function shopKeydown(e){
+  if(e.key!=='Enter'||!e.target.matches('[data-offer-price]'))return;
+  e.preventDefault();
+  saveShopOffer(e.target.dataset.offerPrice);
 }
 function shopChange(e){
   if(e.target.matches('[data-shop-box]')){SHOP.box=e.target.value;SHOP.rarity='';const r=e.target.parentElement.querySelector('[data-shop-rarity]');if(r)r.innerHTML=`<option value="">Todas as raridades</option>${rarsOf(SHOP.box).map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}`;renderShopResults()}
