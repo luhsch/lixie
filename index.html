@@ -145,6 +145,8 @@
     .shop-card-grid { grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); margin:12px 4px 18px; }
     .shop-card-grid + .shop-seller-actions { margin:16px 4px 0; }
     .shop-card-controls { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; min-height:40px; }
+    .shop-inline-price { display:grid; gap:5px; margin-top:12px; color:var(--muted); font-size:11px; font-weight:650; }
+    .shop-inline-save { width:100%; margin-top:7px; }
     .shop-card-controls .shop-add-button { width:100%; min-height:40px; }
     .shop-quantity-step { display:inline-flex; align-items:center; justify-content:center; gap:12px; min-height:40px; padding:3px 8px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
     .shop-quantity-step button { display:grid; place-items:center; width:34px; height:34px; border:0; border-radius:9px; background:var(--accent-soft); color:var(--accent-dark); font-size:20px; font-weight:800; cursor:pointer; }
@@ -234,7 +236,10 @@
     .account-card h4 { margin:20px 0 8px; color:var(--accent-dark); font-size:14px; }
     .account-card .chips { align-items:center; gap:10px; margin:12px 0 14px; }
     .account-box-progress-section { margin:20px 0 16px; }
-    .account-box-progress-section h4 { margin:0 0 10px; }
+    .account-box-progress-toggle { display:flex; width:100%; align-items:center; justify-content:space-between; gap:10px; margin:0; padding:9px 0; border:0; background:transparent; color:var(--ink); cursor:pointer; text-align:left; font:inherit; font-size:14px; font-weight:750; }
+    .account-box-progress-toggle:hover { color:var(--accent-dark); }
+    .account-box-progress-toggle:focus-visible { outline:3px solid color-mix(in srgb,var(--accent-dark) 32%,transparent); outline-offset:3px; border-radius:6px; }
+    .account-box-progress-chevron { color:var(--accent-dark); font-size:19px; line-height:1; }
     .account-box-progress-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:9px; }
     .account-box-progress { min-width:0; padding:10px 11px; border:1px solid var(--line); border-radius:11px; background:color-mix(in srgb,var(--accent-soft) 36%,var(--surface)); }
     .account-box-progress-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
@@ -834,7 +839,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-save-all-fix1"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-wishlist-trades2"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>

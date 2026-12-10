@@ -61,7 +61,8 @@ service cloud.firestore {
    match /quer/{c} {
     allow read: if eu(u) || admin() || get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true;
     allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
-     && request.resource.data.keys().hasOnly(['codigo']) && request.resource.data.codigo == c);
+     && request.resource.data.keys().hasOnly(['codigo','wishlist']) && request.resource.data.codigo == c
+     && (!('wishlist' in request.resource.data) || request.resource.data.wishlist is bool));
     allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
    }
   }
