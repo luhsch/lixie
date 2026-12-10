@@ -478,11 +478,32 @@ async function shopPhoto(file){
   catch(err){console.error(err);toast('Não foi possível usar essa imagem.')}
 }
 async function saveShopProfile(){
-  const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;
-  const name=S.user?.uid===p.uid?(S.user.nome||p.nome):p.nome,contact=$('#spContact')?.value.trim()||'',bio=$('#spBio')?.value.trim()||'',trade=$('#spTrade')?.value==='yes';if(!name)return toast('Não foi possível carregar o nome da conta.');if(!validShopContact(contact))return toast('Informe um número de WhatsApp válido com DDD.');
-  const highlights=[...document.querySelectorAll('[data-shop-feature]:checked')].map(x=>x.dataset.shopFeature);if(highlights.length>3)return toast('Você pode destacar até três cartas.');
-  try{const foto=SHOP.pendingPhoto||p.foto||'';if(typeof foto!=='string'||foto.length>400000)return toast('A foto é grande demais. Reduza a imagem ou remova-a antes de salvar.');const val={nome,contato,aceitaTroca:trade,apresentacao:bio,foto,destaques:highlights,ativo:true,atualizado:F.serverTimestamp()};await F.setDoc(F.doc(db,'lojas',p.uid),val);SHOP.profile={...val,uid:p.uid};SHOP.pendingPhoto='';toast('Perfil atualizado.');try{drawShopSeller()}catch(renderErr){console.error('Perfil salvo, mas a tela não atualizou:',renderErr)}}
-  catch(err){console.error('Falha ao salvar perfil da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase recusou a gravação. Confira se as regras da Loja foram publicadas.':`Não foi possível salvar: ${err?.message||err?.code||'erro desconhecido'}`)}
+  const p=SHOP.profile;
+  if(!p||!(S.admin||S.user?.uid===p.uid))return;
+  const profileName=String((S.user?.uid===p.uid?S.user?.nome:p.nome)||'').trim().slice(0,40);
+  const contact=$('#spContact')?.value.trim()||'';
+  const bio=$('#spBio')?.value.trim()||'';
+  const trade=$('#spTrade')?.value==='yes';
+  if(!profileName)return toast('Não foi possível carregar o nome da conta. Saia e entre novamente.');
+  if(!validShopContact(contact))return toast('Informe um número de WhatsApp válido com DDD.');
+  if(bio.length>600)return toast('O texto do anúncio pode ter até 600 caracteres.');
+  const highlights=[...document.querySelectorAll('[data-shop-feature]:checked')].map(x=>x.dataset.shopFeature);
+  if(highlights.length>3)return toast('Você pode destacar até três cartas.');
+  const button=$('[data-shop="save-profile"]');
+  if(button){button.disabled=true;button.textContent='Salvando…'}
+  try{
+    const foto=SHOP.pendingPhoto||p.foto||'';
+    if(typeof foto!=='string'||foto.length>400000)throw new Error('A foto é grande demais. Reduza a imagem ou remova-a antes de salvar.');
+    const val={nome:profileName,contato,aceitaTroca:trade,apresentacao:bio,foto,destaques:highlights,ativo:true,atualizado:F.serverTimestamp()};
+    await F.setDoc(F.doc(db,'lojas',p.uid),val);
+    SHOP.profile={...val,uid:p.uid};SHOP.pendingPhoto='';toast('Perfil atualizado.');
+    try{drawShopSeller()}catch(renderErr){console.error('Perfil salvo, mas a tela não atualizou:',renderErr)}
+  }catch(err){
+    console.error('Falha ao salvar perfil da Loja:',err,err?.stack);
+    toast(err?.code==='permission-denied'?'O Firebase recusou a gravação. Confira se as regras da Loja foram publicadas.':`Não foi possível salvar (${err?.code||'erro'}): ${err?.message||'erro desconhecido'}`);
+  }finally{
+    if(button?.isConnected){button.disabled=false;button.textContent='Salvar perfil'}
+  }
 }
 async function addShopOffer(){
   const p=SHOP.profile,codes=[...new Set(SHOP.pickedCodes)];if(!p||!(S.admin||S.user?.uid===p.uid)||!codes.length)return toast('Pesquise e selecione uma ou mais cartas primeiro.');
