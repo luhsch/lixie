@@ -228,7 +228,7 @@ async function importar(file){
     if(!n)return toast('Nenhuma carta reconhecida no arquivo.');
     if(!confirm(`Importar ${n} cartas${skip?` (${skip} não reconhecidas serão ignoradas)`:''}?\nIsso substitui a sua coleção atual (${cur} cartas).`))return;
     await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q});
-    S.own=q;draw('checklist');toast(`${n} cartas importadas.`);
+    S.own=q;draw('checklist');refreshAccountBoxProgress();toast(`${n} cartas importadas.`);
   }catch(err){console.error(err);toast('Erro ao ler o arquivo JSON.')}
 }
 
@@ -268,7 +268,7 @@ document.addEventListener('click',async e=>{
     const before=S.own[code]||0,q=Math.max(0,before+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];
     const statusFits=n=>{const filter=S.f.checklist.st;return !filter||(filter=='miss'?!n:filter=='has'?n>0:n>1)};
     if(S.f.checklist.by=='qty'||S.f.checklist.st&&statusFits(before)!==statusFits(q))draw('checklist');else setOwnedUI(code,q);
-    await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q:S.own});
+    await F.setDoc(F.doc(db,'colecoes',S.user.uid),{q:S.own});refreshAccountBoxProgress();
   }catch(err){console.error(err);b.disabled=false;toast('Não foi possível salvar.')}
 });
 
@@ -316,10 +316,17 @@ $('#boxList').onclick=e=>{if(e.target.closest('[data-act],[data-bulk],label'))re
 $('#boxBack').onclick=()=>{if(history.state?.lixie&&history.state.box)history.back();else go('boxes')};
 
 /* conta */
+function accountBoxProgressMarkup(){
+  return boxes.map(b=>{
+    const total=boxCount[b]||0,owned=all.reduce((sum,c)=>sum+(c.boxes.includes(b)&&Number(S.own[fx(c.code)]||S.own[c.code]||0)>0?1:0),0),percent=total?Math.round(owned/total*100):0;
+    return `<article class="account-box-progress"><div class="account-box-progress-head"><b>${esc(boxDisplayName(b))}</b><span>${percent}%</span></div><div class="account-box-progress-track" role="progressbar" aria-label="Progresso em ${esc(boxDisplayName(b))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div><p>${owned} de ${total} cartas</p></article>`;
+  }).join('');
+}
+function refreshAccountBoxProgress(){const el=$('#accountBoxProgress');if(el)el.innerHTML=accountBoxProgressMarkup()}
 function account(first=false){
   const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';
   if(!db){el.innerHTML='<p>Configure o Firebase em config.js para ativar as contas.</p>';return}
-  if(logged){el.innerHTML=`<div class="account-card"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><button class="soft-button" id="out">Sair</button><div id="users"></div></div>`;$('#out').onclick=()=>A.signOut(auth);if(S.admin)users();return}
+  if(logged){el.innerHTML=`<div class="account-card"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><h4>Progresso das boxes</h4><div id="accountBoxProgress" class="account-box-progress-grid">${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button><div id="users"></div></div>`;$('#out').onclick=()=>A.signOut(auth);if(S.admin)users();return}
   el.innerHTML=`<form class="account-card"><p>A conta é opcional.</p><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}
   <button class="primary-button">${first?'Criar conta':'Entrar'}</button> <button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;

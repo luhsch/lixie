@@ -233,6 +233,16 @@
     .account-card { max-width: 520px; padding: 26px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
     .account-card h4 { margin:20px 0 8px; color:var(--accent-dark); font-size:14px; }
     .account-card .chips { align-items:center; gap:10px; margin:12px 0 14px; }
+    .account-box-progress-section { margin:20px 0 16px; }
+    .account-box-progress-section h4 { margin:0 0 10px; }
+    .account-box-progress-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:9px; }
+    .account-box-progress { min-width:0; padding:10px 11px; border:1px solid var(--line); border-radius:11px; background:color-mix(in srgb,var(--accent-soft) 36%,var(--surface)); }
+    .account-box-progress-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+    .account-box-progress-head b { overflow:hidden; color:var(--ink); font-size:12px; text-overflow:ellipsis; }
+    .account-box-progress-head span { flex:none; color:var(--accent-dark); font-size:12px; font-weight:800; }
+    .account-box-progress-track { height:7px; margin:8px 0 5px; overflow:hidden; border-radius:99px; background:var(--line); }
+    .account-box-progress-track span { display:block; height:100%; border-radius:inherit; background:var(--accent-dark); transition:width .25s ease; }
+    .account-box-progress p { margin:0; color:var(--muted); font-size:11px; }
     .account-card #out { min-width:88px; }
     .account-card #users { margin-top:14px; }
     dialog::backdrop { background:#12283b96; backdrop-filter:blur(5px); }
@@ -828,7 +838,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-shop-directory2"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261209-rainbow5-suffixes1"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261209-account-progress1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
