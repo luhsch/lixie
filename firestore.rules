@@ -63,6 +63,16 @@ service cloud.firestore {
     allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
    }
   }
+  match /avisos_loja/{u}/itens/{n} {
+   allow read: if eu(u) || admin();
+   allow create: if admin()
+    && request.resource.data.keys().hasOnly(['titulo','texto','t'])
+    && request.resource.data.titulo is string && request.resource.data.titulo.size() <= 100
+    && request.resource.data.texto is string && request.resource.data.texto.size() <= 500
+    && request.resource.data.t == request.time;
+   allow update: if false;
+   allow delete: if eu(u) || admin();
+  }
   function antes(c) { return exists(/databases/$(db)/documents/coracoes/$(c)) ? get(/databases/$(db)/documents/coracoes/$(c)).data.n : 0; }
   function total(c) { return getAfter(/databases/$(db)/documents/coracoes/$(c)).data.n; }
   function curtiu(c) { return exists(/databases/$(db)/documents/usuarios/$(request.auth.uid)/desejos/$(c)); }
