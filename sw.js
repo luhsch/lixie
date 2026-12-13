@@ -1,8 +1,8 @@
-const CACHE_NAME='lixie-pwa-v33';
+const CACHE_NAME='lixie-pwa-v34';
 const BASE=self.registration.scope;
 const OFFLINE=new URL('./offline.html',BASE).href;
 try{
-  importScripts('./config.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+  importScripts('./config.js?v=20261213-push','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
   firebase.initializeApp(self.LIXIE_FIREBASE_CONFIG);
   firebase.messaging().onBackgroundMessage(payload=>{
     const data=payload.data||{};

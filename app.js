@@ -49,7 +49,7 @@ const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<op
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
 const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
-let F,A,db,auth,firebaseApp,pushApi,pushMessaging,pushMessageAttached=false;
+let F,A,db,auth,firebaseApp,pushApi,pushMessaging,pushMessageAttached=false,pushEnabled=false,pushTokenId='';
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
 const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
 
@@ -326,7 +326,7 @@ function refreshAccountBoxProgress(){const el=$('#accountBoxProgress');if(el)el.
 async function registerPushNotifications(button,askPermission=true){
  if(!S.user||S.user.anon)return toast('Entre na sua conta para ativar notificações.');
  if(!('Notification'in window)||!('serviceWorker'in navigator))return toast('Este navegador não oferece notificações push.');
- if(!FIREBASE.vapidKey)return toast('O push precisa da chave Web Push do Firebase; ela ainda não foi configurada.');
+ if(!FIREBASE.vapidKey)return toast('A chave VAPID não está preenchida em config.js nesta versão do site.');
  try{
   let permission=Notification.permission;if(askPermission&&permission!=='granted')permission=await Notification.requestPermission();
   if(permission!=='granted')return toast('Permita as notificações do Lixie nas configurações do navegador.');
@@ -335,18 +335,40 @@ async function registerPushNotifications(button,askPermission=true){
   pushMessaging=pushMessaging||pushApi.getMessaging(firebaseApp);
   const token=await pushApi.getToken(pushMessaging,{vapidKey:FIREBASE.vapidKey,serviceWorkerRegistration:reg});
   if(!token)throw Error('FCM não gerou um token para este dispositivo.');
-  const tokenId=token.replace(/[/.]/g,'_');
+  const tokenId=token.replace(/[/.]/g,'_');pushTokenId=tokenId;
   await F.setDoc(F.doc(db,'usuarios',S.user.uid,'pushTokens',tokenId),{token,atualizado:F.serverTimestamp(),navegador:navigator.userAgent.slice(0,180)});
+  localStorage.setItem(pushOptOutKey(S.user.uid),'0');localStorage.setItem(pushTokenKey(S.user.uid),tokenId);pushEnabled=true;
   if(!pushMessageAttached){pushApi.onMessage(pushMessaging,payload=>{const d=payload.data||{};navigator.serviceWorker.ready.then(r=>r.showNotification(d.title||'Atualização da divisão',{body:d.body||'A situação da box foi atualizada.',icon:'assets/lixie-app-192.png',data:{url:'#divisoes'}}))});pushMessageAttached=true}
   if(button)button.textContent='Notificações ativadas neste dispositivo';
   toast('Notificações ativadas neste dispositivo.');
- }catch(err){console.error('Falha ao ativar push:',err);toast(err?.code==='permission-denied'?'O Firestore bloqueou o cadastro deste dispositivo. Publique as regras atualizadas.':'Não foi possível ativar o push. Confira a chave Web Push e a configuração do Firebase.')}
+ }catch(err){console.error('Falha ao ativar push:',err);toast(pushErrorMessage(err))}
 }
-async function restorePushSubscription(){if(!S.user||S.user.anon||typeof Notification==='undefined'||Notification.permission!=='granted'||!FIREBASE.vapidKey)return;await registerPushNotifications(null,false)}
+const pushOptOutKey=uid=>`lixie-push-off:${uid}`,pushTokenKey=uid=>`lixie-push-token:${uid}`;
+function pushErrorMessage(err){const code=String(err?.code||''),message=String(err?.message||'');if(code==='messaging/invalid-vapid-key'||/vapid/i.test(message))return 'A chave VAPID foi rejeitada. Confira se copiou a chave pública atual do Firebase.';if(code==='messaging/permission-blocked'||(typeof Notification!=='undefined'&&Notification.permission==='denied'))return 'As notificações estão bloqueadas nas configurações do navegador.';if(code==='permission-denied')return 'O Firestore bloqueou o cadastro. Publique as regras atualizadas.';if(code==='messaging/unsupported-browser'||code==='messaging/unsupported-browser-environment')return 'Este navegador ou contexto não oferece push. Abra o site por HTTPS e atualize o navegador.';if(code==='messaging/token-subscribe-failed'||code==='messaging/token-unsubscribe-failed')return 'O Firebase não conseguiu registrar este dispositivo. Confira a configuração do Cloud Messaging.';return `Não foi possível ativar o push (${code||message||'erro sem detalhes'}). Confira a chave VAPID, as regras publicadas e a configuração do Firebase.`}
+function updatePushButton(){const button=$('#enableDeviceNotifications');if(button)button.textContent=pushEnabled?'Desativar notificações neste dispositivo':'Ativar notificações'}
+async function disablePushNotifications(button){
+ if(!S.user||S.user.anon)return;
+ const uid=S.user.uid;button.disabled=true;
+ try{
+  if(!pushApi)pushApi=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');
+  pushMessaging=pushMessaging||pushApi.getMessaging(firebaseApp);
+  let tokenId=pushTokenId||localStorage.getItem(pushTokenKey(uid))||'';
+  if(!tokenId&&FIREBASE.vapidKey&&Notification.permission==='granted'){
+   const token=await pushApi.getToken(pushMessaging,{vapidKey:FIREBASE.vapidKey,serviceWorkerRegistration:await navigator.serviceWorker.ready});
+   if(token)tokenId=token.replace(/[/.]/g,'_');
+  }
+  await pushApi.deleteToken(pushMessaging);
+  if(tokenId)await F.deleteDoc(F.doc(db,'usuarios',uid,'pushTokens',tokenId));
+  pushTokenId='';pushEnabled=false;localStorage.setItem(pushOptOutKey(uid),'1');localStorage.removeItem(pushTokenKey(uid));updatePushButton();
+  toast('Notificações desativadas neste dispositivo. A permissão do navegador continua ativa para que você possa reativá-las depois.');
+ }catch(err){console.error('Falha ao desativar push:',err);toast(pushErrorMessage(err))}
+ finally{button.disabled=false}
+}
+async function restorePushSubscription(){if(!S.user||S.user.anon)return;pushEnabled=localStorage.getItem(pushOptOutKey(S.user.uid))!=='1'&&!!localStorage.getItem(pushTokenKey(S.user.uid));updatePushButton();if(localStorage.getItem(pushOptOutKey(S.user.uid))==='1'||typeof Notification==='undefined'||Notification.permission!=='granted'||!FIREBASE.vapidKey)return;await registerPushNotifications(null,false)}
 function account(first=false){
   const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';$('#divisoesTab').hidden=!logged;
-  if(!db){el.innerHTML='<p>Configure o Firebase em config.js para ativar as contas.</p>';return}
-  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><section class="division-notifications"><h4>Notificações neste dispositivo</h4><p class="muted">Receba avisos de novas divisões, vendedores, ofertas da sua lista de desejos e atualizações das suas boxes. Ative em cada navegador e dispositivo.</p><button type="button" class="soft-button" id="enableDeviceNotifications">Ativar notificações</button></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const notify=$('#enableDeviceNotifications');if(notify){if('Notification'in window&&Notification.permission==='granted')notify.textContent='Notificações ativadas neste dispositivo';notify.onclick=()=>registerPushNotifications(notify)}const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
+  if(!db){el.innerHTML='<p role="status" aria-live="polite">Carregando, aguarde…</p>';return}
+  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><section class="division-notifications"><h4>Notificações neste dispositivo</h4><p class="muted">Receba avisos de novas divisões, vendedores, ofertas da sua lista de desejos e atualizações das suas boxes. Ative em cada navegador e dispositivo.</p><button type="button" class="soft-button" id="enableDeviceNotifications">Ativar notificações</button></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const notify=$('#enableDeviceNotifications');if(notify){updatePushButton();notify.onclick=()=>pushEnabled?disablePushNotifications(notify):registerPushNotifications(notify)}const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
   el.innerHTML=`<form class="account-card account-login-form"><p>A conta é opcional.</p><div class="account-login-fields"><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}</div>
   <div class="account-login-actions"><button class="primary-button">${first?'Criar conta':'Entrar'}</button><button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button></div>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
@@ -1148,7 +1170,7 @@ if(FIREBASE.apiKey){
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()},outage);
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
-    stopDivisionWatchers();
+    stopDivisionWatchers();pushEnabled=false;pushTokenId='';
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
     {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
