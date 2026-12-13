@@ -283,7 +283,7 @@
     .primary-button { padding: 11px 16px; border: 0; border-radius: 10px; background: var(--accent-dark); color: white; cursor: pointer; font-size: 13px; font-weight: 650; }
     .primary-button:hover { background: #495041; }
     .account-hint { margin-top: 13px; color: var(--muted); font-size: 12px; }
-    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 5; max-width: calc(100% - 40px); padding: 13px 17px; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 8px 30px #00000012; font-size: 13px; opacity: 0; pointer-events: none; transform: translateY(8px); transition: .2s; }
+    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 5; max-width: calc(100% - 40px); padding: 13px 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 30px #00000012; font-size: 13px; opacity: 0; pointer-events: none; transform: translateY(8px); transition: .2s; }
     .toast.show { opacity: 1; transform: none; }
     .admin-edit-toggle { min-height:40px; padding:0 13px; border:1px solid #1f699b; border-radius:12px; white-space:nowrap; transition:background .16s,transform .16s; }
     .admin-edit-toggle:hover { transform:translateY(-1px); }
@@ -919,7 +919,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js?v=20261213-guide-push-3"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-guide-editor-1"></script>
+  <script src="config.js?v=20261213-notify-dark-1"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-notify-dark-1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>

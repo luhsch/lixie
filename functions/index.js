@@ -2,6 +2,7 @@ const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('fir
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
+const logger = require('firebase-functions/logger');
 
 initializeApp();
 const db = getFirestore();
@@ -23,6 +24,10 @@ async function sendToUsers(userIds, title, body, url = 'https://luhsch.github.io
   }
   const targets = [...new Map(refs.filter(x => typeof x.token === 'string' && x.token)
     .map(x => [x.token, x])).values()];
+  if (!targets.length) {
+    logger.warn('FCM notification skipped: no registered devices', { title, requestedUsers: ids.length });
+    return;
+  }
   for (let i = 0; i < targets.length; i += 500) {
     const batch = targets.slice(i, i + 500);
     const result = await getMessaging().sendEachForMulticast({
@@ -31,13 +36,20 @@ async function sendToUsers(userIds, title, body, url = 'https://luhsch.github.io
       webpush: { headers: { Urgency: 'high', TTL: '86400' } }
     });
     const stale = [];
+    const failures = [];
     result.responses.forEach((response, index) => {
       const code = response.error?.code || '';
+      if (!response.success) failures.push(code || 'unknown');
       if (code.includes('registration-token-not-registered') || code.includes('invalid-registration-token')) {
         stale.push(batch[index].ref.delete());
       }
     });
     if (stale.length) await Promise.all(stale);
+    if (result.failureCount) logger.warn('FCM delivery failures', {
+      title, successCount: result.successCount, failureCount: result.failureCount,
+      errorCodes: [...new Set(failures)]
+    });
+    else logger.info('FCM delivery completed', { title, successCount: result.successCount });
   }
 }
 
