@@ -22,6 +22,16 @@ service cloud.firestore {
     allow create: if eu(u) && !banido() && total(c) == antes(c) + 1;
     allow delete: if eu(u) && !banido() && total(c) == antes(c) - 1;
    }
+   match /pushTokens/{tokenId} {
+    allow read: if eu(u);
+    allow create, update: if eu(u) && !banido()
+     && request.resource.data.keys().hasOnly(['token','atualizado','navegador'])
+     && request.resource.data.token is string && request.resource.data.token.size() >= 20
+     && request.resource.data.token.size() <= 4096
+     && request.resource.data.atualizado == request.time
+     && request.resource.data.navegador is string && request.resource.data.navegador.size() <= 180;
+    allow delete: if eu(u) || admin();
+   }
   }
   match /solicitacoes_loja/{u} {
    allow read: if eu(u) || admin();
@@ -78,11 +88,14 @@ service cloud.firestore {
   }
   match /divisoes/{d} {
    allow read: if logado() && !banido();
-   allow create: if admin() && request.resource.data.keys().hasOnly(['box','preco','total','reservados','organizador','telefone','prazo','etapa','criado','criadoPor'])
+   allow create: if admin() && request.resource.data.keys().hasOnly(['box','preco','total','reservados','organizador','telefone','cidade','estado','prazo','etapa','criado','criadoPor'])
     && request.resource.data.box is string && request.resource.data.preco is int && request.resource.data.preco > 0
     && request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 999
     && request.resource.data.reservados == 0 && request.resource.data.organizador is string
-    && request.resource.data.telefone is string && request.resource.data.prazo is timestamp
+    && request.resource.data.telefone is string && request.resource.data.cidade is string
+    && request.resource.data.cidade.size() > 0 && request.resource.data.cidade.size() <= 60
+    && request.resource.data.estado is string && request.resource.data.estado.matches('^[A-Z]{2}$')
+    && request.resource.data.prazo is timestamp
     && request.resource.data.etapa == 'aguardando' && request.resource.data.criadoPor == request.auth.uid;
    allow update: if admin() || (logado() && !banido()
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservados'])

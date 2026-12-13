@@ -69,7 +69,7 @@
     .community-toggle { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); cursor: pointer; font-size: 13px; font-weight: 650; }
     .community-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 4; display: grid; min-width: 170px; gap: 4px; padding: 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: 0 12px 35px #00000012; }
     .community-menu[hidden] { display: none; }
-    .community-link { padding: 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; font-size: 13px; }
+    .community-link { display:block; padding: 10px; border: 0; border-radius: 8px; background: transparent; color:inherit; text-align: left; text-decoration:none; cursor: pointer; font-size: 13px; }
     .community-link:hover { background: var(--paper); }
     nav { display: flex; gap: 5px; overflow-x: auto; padding: 0 0 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
     nav::-webkit-scrollbar { display: none; }
@@ -724,6 +724,8 @@
     .division-title,.division-facts,.division-buy,.division-admin-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
     .division-title h3 { margin:0 0 4px; }
     .division-title p,.division-stage,.division-note { margin:4px 0 10px; color:var(--muted); font-size:13px; }
+    .division-location { margin:3px 0; color:var(--muted); font-size:12px; }
+    .division-freight { margin:8px 0; padding:9px 11px; border-radius:9px; background:var(--accent-soft); color:var(--accent-dark); font-size:13px; font-weight:600; }
     .division-facts { justify-content:flex-start; padding:10px 0; border-block:1px solid var(--line); font-size:13px; }
     .division-facts span { padding-right:10px; }
     .division-buy { justify-content:flex-start; margin:10px 0; }
@@ -756,7 +758,7 @@
           <button class="community-toggle" id="communityToggle" aria-expanded="false" aria-controls="communityMenu">Comunidade <span aria-hidden="true">⌄</span></button>
           <div class="community-menu" id="communityMenu" hidden>
             <button class="community-link" data-community="Discord">Discord</button>
-            <button class="community-link" data-community="WhatsApp">WhatsApp</button>
+            <a class="community-link" href="https://chat.whatsapp.com/I7hCYDGbuKTKDnFNxhFdSJ" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>
         </div>
         <button class="community-toggle account-action tab" id="accountTab" data-page="conta" type="button">Entrar</button>
@@ -898,7 +900,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-pullsets"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-push-notifications"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>

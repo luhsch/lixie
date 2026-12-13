@@ -1,6 +1,19 @@
-const CACHE_NAME='lixie-pwa-v32';
+const CACHE_NAME='lixie-pwa-v33';
 const BASE=self.registration.scope;
 const OFFLINE=new URL('./offline.html',BASE).href;
+try{
+  importScripts('./config.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+  firebase.initializeApp(self.LIXIE_FIREBASE_CONFIG);
+  firebase.messaging().onBackgroundMessage(payload=>{
+    const data=payload.data||{};
+    self.registration.showNotification(data.title||'Atualização da divisão',{
+      body:data.body||'A situação da box foi atualizada.',
+      icon:new URL('./assets/lixie-app-192.png',BASE).href,
+      badge:new URL('./assets/lixie-app-192.png',BASE).href,
+      data:{url:data.url||new URL('./#divisoes',BASE).href}
+    });
+  });
+}catch(error){console.warn('Push do Firebase indisponível neste dispositivo:',error)}
 const CORE=[
   new URL('./',BASE).href,
   OFFLINE,
@@ -18,6 +31,15 @@ self.addEventListener('install',event=>{
 
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('lixie-pwa-')&&key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
+});
+
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  const target=event.notification.data?.url||new URL('./#divisoes',BASE).href;
+  event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(clients=>{
+    const open=clients.find(client=>new URL(client.url).origin===self.location.origin);
+    return open?open.navigate(target).then(()=>open.focus()):self.clients.openWindow(target);
+  }));
 });
 
 self.addEventListener('fetch',event=>{
