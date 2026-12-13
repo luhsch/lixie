@@ -2,6 +2,8 @@
 // Campos (todos opcionais; o que faltar aparece como "—"):
 //   pacotes: pacotes por box · cartas: cartas por pacote
 //   pull: { RARIDADE: 'taxa' }  ex.: '1:4.5' (1 a cada 4,5 pacotes) ou '3 por pacote'
+//   pullSets: [{ pacotes, total, composicao }] para composições por tipo de pacote,
+//     ex.: { pacotes: 13, total: 18, composicao: '2R + 1SR + 1HR + 1SSR/UR/ZR' }
 //   nota: texto livre exibido abaixo dos números
 const TCA = 'Pull rate: checklist da comunidade Trading Card Archives (v4.4, ago/2025).';
 const MOON = ' Cartas por pacote calculado a partir do pull rate (3 R + 1 HR/PTR + 1 SR + 1 carta rara).';

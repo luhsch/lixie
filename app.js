@@ -41,8 +41,8 @@ const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):k;
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
-const rarRank=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);if(b=='SC')return RARITY_ORDER.indexOf('ZR')+.25+(r.includes('◇')?.5:0);return (i<0?1000:i)+(b!=r?.5:0)};
-const rarityLevel=r=>{const b=r.replace(/^[?◇]/,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return r.includes('◇')?Math.min(4,n+1):n};
+const rarRank=r=>{const b=r.replace(/^[?◇※]/,''),i=RARITY_ORDER.indexOf(b);if(b=='SC')return RARITY_ORDER.indexOf('ZR')+.25+(/[◇※]/.test(r)?.5:0);return (i<0?1000:i)+(b!=r?.5:0)};
+const rarityLevel=r=>{const b=r.replace(/^[?◇※]/,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return /[◇※]/.test(r)?Math.min(4,n+1):n};
 const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');let m=/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(s);if(m)return Number(m[1])/Number(m[2]);m=/^(\d+(?:\.\d+)?)\s+(?:por|per)\s+(?:pacote|pack|box)/.exec(s);return m?Number(m[1]):null};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
@@ -293,15 +293,16 @@ function drawBoxes(){
 const LBL={pac:'pacotes por box',car:'cartas por pacote',dif:'cartas diferentes',pull:'Pull rate',rar:'Raridade',col:'Pull rate',cnt:'Cartas na box'};
 const lbl=k=>esc(S.txt['lbl_'+k]??LBL[k]);
 function boxInfo(b){
-  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, cnt={}, ed=S.admin&&S.edit;
+  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, sets=Array.isArray(I.pullSets)?I.pullSets:[], cnt={}, ed=S.admin&&S.edit;
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
   const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>{const a=pullOdds(got[x]),c=pullOdds(got[y]);return a!=null&&c!=null&&a!==c?c-a:a!=null&&c==null?-1:a==null&&c!=null?1:rarRank(x)-rarRank(y)||x.localeCompare(y)});
   const val=v=>v==null||v===''?'—':esc(v);
   $('#boxInfo').innerHTML=`<div><div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div><h3>${esc(boxDisplayName(b))}${pen('boxname',`data-box="${esc(b)}"`)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
     <div class="box-stats"><div><b>${val(I.pacotes)}${pen('boxfield','data-f="pacotes"')}</b><span>${lbl('pac')}</span></div><div><b>${val(I.cartas)}${pen('boxfield','data-f="cartas"')}</b><span>${lbl('car')}</span></div><div><b>${boxCount[b]||0}</b><span>${lbl('dif')}</span></div></div>
     ${I.nota||ed?`<p class="muted"${textFormatStyle(I.notaStyle)?` style="${textFormatStyle(I.notaStyle)}"`:''}>${I.nota?esc(I.nota):'(sem observações)'}${pen('boxnota')}</p>`:''}${ed?'<button class="soft-button" data-act="boxedit" style="width:auto;padding:8px 12px;margin:8px 0">✏️ Editar tudo desta box de uma vez</button>':''}</div></div>
-    <h3>${lbl('pull')}${pen('lblboxes')}</h3>${Object.keys(got).length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
-    <div class="table-wrap"><table class="pull-table"><thead><tr><th>${lbl('rar')}</th><th>${lbl('col')}</th><th>${lbl('cnt')}</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}${ed?pen('pullset',`data-r="${esc(r)}"`)+(got[r]!=null?pen('pulldel',`data-r="${esc(r)}"`).replace('✏️','🗑'):''):''}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>
+    <h3>${lbl('pull')}${pen('lblboxes')}</h3>${Object.keys(got).length||sets.length?'':'<p class="muted">Pull rate ainda não cadastrado para esta box.</p>'}
+    ${Object.keys(got).length?`<h4>Pull rate por raridade</h4><div class="table-wrap"><table class="pull-table"><thead><tr><th>${lbl('rar')}</th><th>${lbl('col')}</th><th>${lbl('cnt')}</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}${ed?pen('pullset',`data-r="${esc(r)}"`)+(got[r]!=null?pen('pulldel',`data-r="${esc(r)}"`).replace('✏️','🗑'):''):''}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>`:''}
+    ${sets.length?`<h4>Composição dos pacotes</h4><div class="table-wrap"><table class="pull-table"><thead><tr><th>Proporção dos pacotes</th><th>Composição</th></tr></thead><tbody>${sets.map(x=>`<tr><td>${esc(x.pacotes)} de ${esc(x.total)}</td><td>${esc(x.composicao)}</td></tr>`).join('')}</tbody></table></div>`:''}
     ${ed?'<button class="soft-button" data-act="pulladd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar raridade ao pull rate</button>':''}</div>`;
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
@@ -325,9 +326,9 @@ function accountBoxProgressMarkup(){
 }
 function refreshAccountBoxProgress(){const el=$('#accountBoxProgress');if(el)el.innerHTML=accountBoxProgressMarkup()}
 function account(first=false){
-  const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';
+  const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';$('#divisoesTab').hidden=!logged;
   if(!db){el.innerHTML='<p>Configure o Firebase em config.js para ativar as contas.</p>';return}
-  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
+  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><section class="division-notifications"><h4>Notificações neste dispositivo</h4><p class="muted">Ative avisos enquanto o Lixie estiver aberto neste navegador. Notificações com o app fechado exigem configuração adicional do servidor.</p><button type="button" class="soft-button" id="enableDeviceNotifications">Ativar notificações</button></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const notify=$('#enableDeviceNotifications');if(notify){if('Notification'in window&&Notification.permission==='granted')notify.textContent='Notificações ativadas neste dispositivo';notify.onclick=async()=>{if(!('Notification'in window))return toast('Este navegador não oferece notificações.');const p=await Notification.requestPermission();notify.textContent=p==='granted'?'Notificações ativadas neste dispositivo':'Ativar notificações';toast(p==='granted'?'Notificações ativadas neste dispositivo.':'Permissão não concedida.')}}const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
   el.innerHTML=`<form class="account-card account-login-form"><p>A conta é opcional.</p><div class="account-login-fields"><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}</div>
   <div class="account-login-actions"><button class="primary-button">${first?'Criar conta':'Entrar'}</button><button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button></div>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
@@ -774,7 +775,7 @@ async function qa(){
     <section class="question-list"><div class="question-list-head"><div><span class="question-kicker">✧ Conversas recentes</span><h3>Perguntas da comunidade</h3><p class="question-intro">Pesquise pelo assunto, personagem ou autor.</p></div><span class="question-count" id="questionCount">${s.size}</span></div>
       <label class="question-search"><span aria-hidden="true">⌕</span><input class="control" id="questionSearch" type="search" placeholder="Buscar perguntas..." autocomplete="off"></label>
       <p class="question-no-results" id="questionNoResults" hidden>Nenhuma pergunta encontrada. Tente outro termo.</p>
-      <div class="question-rows" id="questionRows">${s.docs.map(d=>{const data=d.data(),search=norm(`${data.nome||''} ${data.texto||''}`);return `<article class="question-row" data-search="${esc(search)}"><div class="question-author"><span class="question-avatar" aria-hidden="true">${esc((data.nome||'A').slice(0,1).toUpperCase())}</span><h4>${esc(data.nome)}${data.adm?' <span class="question-admin">admin</span>':''}</h4></div><p class="question-text">${esc(data.texto)}</p><div class="question-actions"><button type="button" data-q="${d.id}">✧ Ver respostas e responder</button>${S.admin?`<button type="button" class="question-delete" data-act="del" data-id="${d.id}">Apagar</button>`:''}</div><div class="thread-content"></div></article>`}).join('')}</div>
+      <div class="question-rows" id="questionRows">${s.docs.map(d=>{const data=d.data(),search=norm(`${data.nome||''} ${data.texto||''}`);return `<article class="question-row" data-search="${esc(search)}"><div class="question-author"><span class="question-avatar" aria-hidden="true">${esc((data.nome||'A').slice(0,1).toUpperCase())}</span><h4>${esc(data.nome)}${data.adm?' <span class="question-admin">admin</span>':''}</h4></div><p class="question-text">${esc(data.texto)}</p><div class="question-actions"><button type="button" data-q="${d.id}" aria-expanded="false" aria-controls="thread-${d.id}">✧ Ver respostas e responder</button>${S.admin?`<button type="button" class="question-delete" data-act="del" data-id="${d.id}">Apagar</button>`:''}</div><div class="thread-content" id="thread-${d.id}"></div></article>`}).join('')}</div>
     </section>
   </div>`;
   if($('#qnome'))$('#qnome').oninput=e=>S.nome=e.target.value;
@@ -782,7 +783,8 @@ async function qa(){
   const msg=texto=>({texto,adm:S.admin,nome:S.user.anon?(S.nome?.trim()||'Anônimo'):S.user.nome,uid:S.user.uid,t:F.serverTimestamp()});
   $('#ask').onsubmit=async e=>{e.preventDefault();const w=F.writeBatch(db);w.set(F.doc(F.collection(db,'perguntas')),msg(e.target[0].value.trim()));w.set(F.doc(db,'limites',S.user.uid),{t:F.serverTimestamp()});
     try{await w.commit();qa()}catch{toast('Você já perguntou na última hora.')}};
-  el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async function open(force=false){
+  el.querySelectorAll('[data-q]').forEach(b=>{
+    async function open(force=false){
     const box=b.closest('.question-row').querySelector('.thread-content');
     if(!force&&box.dataset.loaded==='true'){box.replaceChildren();box.dataset.loaded='false';b.textContent='✧ Ver respostas e responder';b.setAttribute('aria-expanded','false');return}
     const col=F.collection(db,'perguntas',b.dataset.q,'respostas');b.disabled=true;
@@ -791,6 +793,8 @@ async function qa(){
       box.dataset.loaded='true';b.textContent='⌃ Ocultar respostas';b.setAttribute('aria-expanded','true');
       box.querySelector('form').onsubmit=async e=>{e.preventDefault();const input=e.target.querySelector('input');if(!input.value.trim())return;const submit=e.target.querySelector('button');submit.disabled=true;try{await F.addDoc(col,msg(input.value.trim()));await open(true)}catch(err){console.error(err);submit.disabled=false;toast('Não foi possível enviar a resposta.')}}
     }catch(err){console.error(err);toast('Não foi possível carregar as respostas.')}finally{b.disabled=false}
+    }
+    b.onclick=()=>open();
   });
 }
 
@@ -984,7 +988,8 @@ async function editBox(b){
     <p class="muted">Data da box</p><input class="control" id="beDate" value="${esc(meta[b].date)}">
     <p class="muted">Pacotes por box</p><input class="control" id="bePac" value="${esc(I.pacotes??'')}">
     <p class="muted">Cartas por pacote</p><input class="control" id="beCar" value="${esc(I.cartas??'')}">
-    <p class="muted">Pull rate — uma raridade por linha. Ex.: <b>SSR: 1:2.25</b> ou <b>R: 3 por pacote</b></p>${ta('bePull',9,rs.map(r=>`${r}: ${pull[r]}`).join('\n'))}
+    <p class="muted">Pull rate por raridade — uma raridade por linha. Ex.: <b>SSR: 1:2.25</b> ou <b>R: 3 por pacote</b></p>${ta('bePull',7,rs.map(r=>`${r}: ${pull[r]}`).join('\n'))}
+    <p class="muted">Composição dos pacotes — uma configuração por linha, no formato <b>pacotes/total | composição</b>. Ex.: <b>13/18 | 2R + 1SR + 1HR + 1SSR/UR/ZR</b></p>${ta('bePullSets',4,(I.pullSets||[]).map(x=>`${x.pacotes}/${x.total} | ${x.composicao}`).join('\n'))}
     <p class="muted">Observações</p>${ta('beNota',4,I.nota||'')}<p class="muted">Formatação das observações</p>${textFormatMarkup('beNota',I.notaStyle||{})}
     <p style="margin-top:12px"><button class="primary-button" id="beOk">Salvar</button> ${has?'<button class="soft-button" id="beReset" style="width:auto">Restaurar padrão</button> ':''}<button class="soft-button" id="beNo" style="width:auto">Cancelar</button></p></div>`;
   $('#beNo').onclick=()=>d.close();
@@ -995,7 +1000,7 @@ async function editBox(b){
     catch(err){console.error(err);toast('Não foi possível restaurar.')}};
   $('#beOk').onclick=async()=>{
     const num=x=>{x=x.trim();if(!x)return;const n=Number(x.replace(',','.'));return Number.isFinite(n)?n:x};
-    const val={},name=$('#beNome').value.trim(),pc=num($('#bePac').value),cc=num($('#beCar').value),nt=$('#beNota').value.trim(),pl={},bad=[];
+    const val={},name=$('#beNome').value.trim(),pc=num($('#bePac').value),cc=num($('#beCar').value),nt=$('#beNota').value.trim(),pl={},bad=[],sets=[],badSets=[];
     if(name&&name!==b)val.nome=name;
     const noteStyle=textFormatData(readTextFormat('beNota'));if(noteStyle)val.notaStyle=noteStyle;
     {const dt=$('#beDate').value.trim();if(dt&&dt!=dateOrig[b])val.data=dt}
@@ -1003,7 +1008,12 @@ async function editBox(b){
     for(const l of $('#bePull').value.split('\n')){if(!l.trim())continue;
       const m=/^\s*([^:=\s]+)\s*[:=]?\s*(.+?)\s*$/.exec(l);m?pl[m[1]]=m[2]:bad.push(l)}
     if(bad.length)return toast(`Linha inválida no pull rate: ${bad[0].slice(0,30)}`);
+    for(const l of $('#bePullSets').value.split('\n')){if(!l.trim())continue;const m=/^\s*(\d+)\s*\/\s*(\d+)\s*\|\s*(.+?)\s*$/.exec(l);if(!m){badSets.push(l);continue}const pacotes=Number(m[1]),total=Number(m[2]),composicao=m[3].trim();if(!Number.isInteger(pacotes)||!Number.isInteger(total)||total<1||pacotes<1||pacotes>total||composicao.length>240){badSets.push(l);continue}sets.push({pacotes,total,composicao})}
+    if(badSets.length)return toast(`Linha inválida na composição dos pacotes: ${badSets[0].slice(0,36)}`);
+    if(sets.length&&new Set(sets.map(x=>x.total)).size>1)return toast('Use o mesmo total de pacotes em todas as linhas da composição.');
+    if(sets.length&&sets.reduce((n,x)=>n+x.pacotes,0)>sets[0].total)return toast('A soma das proporções não pode passar o total de pacotes.');
     if(Object.keys(pl).length)val.pull=pl;if(nt)val.nota=nt;
+    if(sets.length)val.pullSets=sets;else if(I.pullSets?.length)val.pullSets=[];
     $('#beOk').disabled=true;
     try{await saveBox(k,val);S.boxes[k]=val;applyDates();drawBoxes();redraw();d.close();boxInfo(b);toast('Box atualizada.')}
     catch(err){console.error(err);$('#beOk').disabled=false;toast('Não foi possível salvar.')}
@@ -1012,11 +1022,12 @@ async function editBox(b){
 }
 
 function showPage(p,scroll=true){
+  if(p==='divisoes'&&(!S.user||S.user.anon)){p='conta';toast('Entre ou crie uma conta para ver as divisões.')}
   const page=document.getElementById(p);if(!page)return;
   S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;$('#boxes').classList.remove('box-detail-open');
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x===page));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));
-  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos');if(p=='loja')drawStore();
+  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos');if(p=='loja')drawStore();if(p==='divisoes')drawDivisions();
 }
 function go(p){
   const active=document.querySelector('.page.active')?.id;
@@ -1039,6 +1050,55 @@ function restoreRoute(){
   if(route.box&&boxes.includes(route.box)){showPage('boxes',false);openBox(route.box,false);return route}
   showPage(route.page,false);return route;
 }
+/* divisões de box: reserva confirmada, vagas atômicas e acompanhamento */
+const DIV_STAGE_LABELS={aguardando:'Aguardando envio',china:'Em transporte na China',brasil:'Em transporte no Brasil',organizador:'Chegou à casa do organizador',compradores:'Enviado aos compradores'};
+let divisionRows=[],divisionUnsubs=[];
+let divisionSeen=new Map(),divisionWatched=new Set();
+let divisionExpiryTimer;
+function stopDivisionWatchers(){divisionUnsubs.forEach(fn=>fn());divisionUnsubs=[];divisionSeen.clear();divisionWatched.clear()}
+function watchDivisionNotifications(){stopDivisionWatchers();if(!S.user||S.user.anon||!db)return;const root=F.collection(db,'divisoes');const parent=F.onSnapshot(root,s=>s.docs.forEach(doc=>{const id=doc.id,v=doc.data(),before=divisionSeen.get(id),stage=v.etapa||'aguardando';if(before&&before.stage!==stage&&divisionSeen.has(`${id}:${S.user.uid}`)&&'Notification'in window&&Notification.permission==='granted')new Notification('Atualização da divisão',{body:`${boxDisplayName(v.box)}: ${DIV_STAGE_LABELS[stage]||stage}`});divisionSeen.set(id,{stage});if(divisionWatched.has(id))return;divisionWatched.add(id);const unsub=F.onSnapshot(F.collection(db,'divisoes',id,'reservas'),rs=>rs.docChanges().forEach(ch=>{const x=ch.doc.data();if(x.uid!==S.user?.uid)return;const key=`${id}:${ch.doc.id}`,old=divisionSeen.get(key),now=x.status;if(ch.type!=='added'&&old&&old!==now&&'Notification'in window&&Notification.permission==='granted')new Notification('Atualização da sua reserva',{body:`${boxDisplayName(v.box)}: ${now==='pago'?'pagamento marcado como recebido':now==='expirada'?'prazo de pagamento encerrado':'reserva atualizada'}`});divisionSeen.set(key,now)}));divisionUnsubs.push(unsub)}));divisionUnsubs.push(parent)}
+function divisionImage(key){return S.cache[key]||`img/${key}.png`}
+async function drawDivisions(){
+ const el=$('#divisionsContent');if(!el)return;
+ if(!S.user||S.user.anon){el.innerHTML='<div class="empty-state"><div class="empty-inner"><h3>Acesse sua conta</h3><p>As divisões estão disponíveis apenas para pessoas com conta.</p><button class="primary-button" data-page="conta">Entrar ou criar conta</button></div></div>';return}
+ if(!db){el.innerHTML='<p class="muted">Divisões temporariamente indisponíveis.</p>';return}
+ const adminForm=S.admin?`<form class="division-create account-card" id="divisionCreate"><h3>Criar divisão de box</h3><label>Box<select class="control" name="box" required><option value="">Selecione</option>${boxes.map(b=>`<option value="${esc(b)}">${esc(boxDisplayName(b))}</option>`).join('')}</select></label><div class="division-form-grid"><label>Preço por pacote (R$)<input class="control" name="preco" type="number" min="0.01" step="0.01" required></label><label>Pacotes para dividir<input class="control" name="total" type="number" min="1" max="999" step="1" required></label></div><div class="division-form-grid"><label>Nome do organizador<input class="control" name="organizador" maxlength="40" required></label><label>WhatsApp com DDI<input class="control" name="telefone" type="tel" placeholder="5511999999999" required></label></div><label>Prazo para pagamento<input class="control" name="prazo" type="datetime-local" required></label><button class="primary-button">Publicar divisão</button></form>`:'';
+ el.innerHTML=adminForm+'<div id="divisionList"><p class="muted">Carregando divisões…</p></div>';
+ const form=$('#divisionCreate');if(form)form.onsubmit=createDivision;
+ try{
+   const snap=await F.getDocs(F.query(F.collection(db,'divisoes'),F.orderBy('criado','desc')));
+   divisionRows=await Promise.all(snap.docs.map(async d=>{const data=d.data(),r=await F.getDocs(F.collection(db,'divisoes',d.id,'reservas'));return {id:d.id,...data,reservas:r.docs.map(x=>({id:x.id,...x.data()}))}}));
+   for(const d of divisionRows){const mine=d.reservas.find(r=>r.id===S.user.uid&&r.status==='aguardando_pagamento'&&r.prazo?.toDate()<=new Date());if(!mine)continue;try{await F.runTransaction(db,async tx=>{const p=F.doc(db,'divisoes',d.id),r=F.doc(db,'divisoes',d.id,'reservas',S.user.uid),[ps,rs]=await Promise.all([tx.get(p),tx.get(r)]);if(!ps.exists()||!rs.exists()||rs.data().status!=='aguardando_pagamento'||rs.data().prazo.toDate()>new Date())return;tx.update(p,{reservados:Math.max(0,(ps.data().reservados||0)-rs.data().qtd)});tx.update(r,{status:'expirada'})});d.reservados=Math.max(0,(d.reservados||0)-mine.qtd);mine.status='expirada'}catch(err){console.warn('Não foi possível encerrar a reserva vencida.',err)}}
+   clearTimeout(divisionExpiryTimer);const ownDeadlines=divisionRows.flatMap(d=>d.reservas.filter(r=>r.id===S.user.uid&&r.status==='aguardando_pagamento'&&r.prazo?.toDate()>new Date()).map(r=>r.prazo.toDate().getTime()));if(ownDeadlines.length)divisionExpiryTimer=setTimeout(drawDivisions,Math.min(2147480000,Math.max(1000,Math.min(...ownDeadlines)-Date.now()+1000)));
+   renderDivisions();
+ }catch(err){console.error(err);$('#divisionList').innerHTML='<p class="muted">Não foi possível carregar as divisões.</p>'}
+}
+function renderDivisions(){const out=$('#divisionList');if(!out)return;
+ out.innerHTML=divisionRows.length?divisionRows.map(d=>{const key=boxKey(d.box),reserved=d.reservados||0,open=Math.max(0,d.total-reserved),image=divisionImage(key),mine=d.reservas.find(r=>r.id===S.user.uid),status=mine?.status;
+   const list=d.reservas.filter(r=>['aguardando_pagamento','pago'].includes(r.status));
+   return `<article class="division-card"><div class="division-box-image"><img src="${esc(image)}" alt="Box ${esc(boxDisplayName(d.box))}" onerror="this.hidden=true"></div><div class="division-main"><div class="division-title"><div><h3>${esc(boxDisplayName(d.box))}</h3><p>Organização de <b>${esc(d.organizador)}</b></p></div>${S.admin?`<button class="soft-button danger" data-div="delete" data-id="${esc(d.id)}">Excluir</button>`:''}</div><div class="division-facts"><span><b>${open}</b> pacotes disponíveis</span><span><b>${money(d.preco/100)}</b> / pacote</span><span>Pagamento até <b>${esc(formatDivisionDate(d.prazo))}</b></span></div><p class="division-stage"><b>Situação da box:</b> ${esc(DIV_STAGE_LABELS[d.etapa]||DIV_STAGE_LABELS.aguardando)}</p>${mine?`<p class="division-note">Sua reserva: <b>${mine.qtd} pacote(s)</b> · ${status==='pago'?'Pagamento confirmado pelo organizador':status==='aguardando_pagamento'?'Aguardando pagamento':status==='expirada'?'Reserva expirada':'Reserva cancelada'}</p>`:''}<div class="division-buy">${open&&(!status||['expirada','cancelada'].includes(status))?`<label>Quantidade<select class="control" data-div-qty="${esc(d.id)}">${Array.from({length:Math.min(open,99)},(_,i)=>`<option>${i+1}</option>`).join('')}</select></label><button class="primary-button" data-div="reserve" data-id="${esc(d.id)}">Quero reservar</button>`:''}<a class="soft-button" href="${shopContactUrl(d.telefone,`Olá, ${d.organizador}! Tenho uma dúvida sobre a divisão de ${boxDisplayName(d.box)}.`)}" target="_blank" rel="noopener">Falar no WhatsApp</a></div><details class="division-roster"><summary>Participantes (${list.length})</summary>${list.length?`<ul>${list.map(r=>`<li>${esc(r.nome)} — ${r.qtd} pacote(s) ${r.status==='aguardando_pagamento'?'(aguardando pagamento)':'(pago)'}</li>`).join('')}</ul>`:'<p class="muted">Ainda sem participantes.</p>'}</details>${S.admin?`<div class="division-admin-controls"><label>Situação<select class="control" data-div-stage="${esc(d.id)}">${Object.entries(DIV_STAGE_LABELS).map(([k,v])=>`<option value="${k}"${(d.etapa||'aguardando')===k?' selected':''}>${v}</option>`).join('')}</select></label>${d.reservas.map(r=>`<div class="division-admin-row"><span>${esc(r.nome)} · ${r.qtd} pacote(s) · ${r.status}</span><div>${r.status==='aguardando_pagamento'?`<button class="soft-button" data-div="paid" data-id="${esc(d.id)}" data-uid="${esc(r.id)}">Marcar pago</button>`:''}<button class="soft-button danger" data-div="release" data-id="${esc(d.id)}" data-uid="${esc(r.id)}">Liberar vaga</button></div></div>`).join('')}</div>`:''}</div></article>`}).join(''):'<div class="empty-state"><div class="empty-inner"><h3>Nenhuma divisão aberta</h3><p>Quando houver uma divisão, ela aparecerá aqui.</p></div></div>';
+ out.querySelectorAll('[data-div-stage]').forEach(s=>s.onchange=()=>updateDivisionStage(s.dataset.divStage,s.value));
+}
+function formatDivisionDate(t){if(!t?.toDate)return 'não definido';return t.toDate().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}
+async function createDivision(e){e.preventDefault();if(!S.admin)return;const f=e.currentTarget,d=Object.fromEntries(new FormData(f));const deadline=new Date(d.prazo),price=Math.round(Number(d.preco)*100),total=Number(d.total);
+ if(!d.box||!d.organizador.trim()||!validShopContact(d.telefone)||!Number.isFinite(price)||price<1||!Number.isInteger(total)||total<1||!Number.isFinite(deadline.getTime())||deadline<=new Date())return toast('Confira os dados e escolha um prazo futuro e um WhatsApp válido.');
+ try{await F.addDoc(F.collection(db,'divisoes'),{box:d.box,preco:price,total,reservados:0,organizador:d.organizador.trim(),telefone:d.telefone.replace(/\D/g,''),prazo:F.Timestamp.fromDate(deadline),etapa:'aguardando',criado:F.serverTimestamp(),criadoPor:S.user.uid});toast('Divisão publicada.');drawDivisions()}catch(err){console.error(err);toast('Não foi possível publicar a divisão. Confira as regras do Firestore.')}
+}
+async function reserveDivision(id){const d=divisionRows.find(x=>x.id===id),qty=Number(document.querySelector(`[data-div-qty="${CSS.escape(id)}"]`)?.value||1);if(!d||!S.user||qty<1)return;
+ if(d.prazo?.toDate()<=new Date())return toast('O prazo desta divisão já terminou.');
+ if(!confirm(`Confirmo que vou pagar ${money(d.preco*qty/100)} por ${qty} pacote(s) de ${boxDisplayName(d.box)}. Ao confirmar, meu nome aparecerá na lista e combinarei o pagamento pelo WhatsApp.`))return;
+ try{const ref=F.doc(db,'divisoes',id),rr=F.doc(db,'divisoes',id,'reservas',S.user.uid);await F.runTransaction(db,async tx=>{const parent=await tx.get(ref),old=await tx.get(rr);if(!parent.exists())throw Error('indisponível');const v=parent.data();if(v.prazo.toDate()<=new Date())throw Error('prazo');const prev=old.exists()?old.data():null;if(prev&&['aguardando_pagamento','pago'].includes(prev.status))throw Error('já reservado');if((v.reservados||0)+qty>v.total)throw Error('vagas');tx.update(ref,{reservados:(v.reservados||0)+qty});tx.set(rr,{uid:S.user.uid,nome:S.user.nome,qtd:qty,status:'aguardando_pagamento',criado:F.serverTimestamp(),prazo:v.prazo})});
+   const url=shopContactUrl(d.telefone,`Olá, ${d.organizador}! Confirmei ${qty} pacote(s) de ${boxDisplayName(d.box)} na divisão Lixie. Valor: ${money(d.preco*qty/100)}. Meu usuário: ${S.user.nome}.`);if(url)location.href=url;toast('Reserva confirmada; fale com o organizador para combinar o pagamento.');drawDivisions();
+ }catch(err){console.error(err);toast(err.message==='vagas'?'As vagas acabaram. Atualize a lista.':err.message==='já reservado'?'Você já tem uma reserva ativa nesta divisão.':'Não foi possível reservar; atualize a lista e tente novamente.')}
+}
+async function updateDivisionStage(id,etapa){if(!S.admin||!DIV_STAGE_LABELS[etapa])return;try{await F.updateDoc(F.doc(db,'divisoes',id),{etapa});toast('Situação atualizada.');drawDivisions()}catch(err){console.error(err);toast('Não foi possível atualizar a situação.')}}
+async function divisionAction(e){if(e.target.closest('[data-page="conta"]'))return go('conta');const b=e.target.closest('[data-div]');if(!b)return;const id=b.dataset.id,d=divisionRows.find(x=>x.id===id);if(!d)return;
+  if(b.dataset.div==='reserve')return reserveDivision(id);
+ if(b.dataset.div==='delete'&&S.admin&&confirm('Excluir esta divisão e a lista de participantes?'))try{const rs=await F.getDocs(F.collection(db,'divisoes',id,'reservas'));for(let i=0;i<rs.docs.length;i+=450){const batch=F.writeBatch(db);rs.docs.slice(i,i+450).forEach(r=>batch.delete(r.ref));await batch.commit()}await F.deleteDoc(F.doc(db,'divisoes',id));toast('Divisão excluída.');drawDivisions()}catch(err){console.error(err);toast('Não foi possível excluir.')}
+ if(b.dataset.div==='paid'&&S.admin){const reservation=d.reservas.find(r=>r.id===b.dataset.uid);if(reservation?.prazo?.toDate()<=new Date())return toast('O prazo venceu. Libere a vaga para aceitar outra reserva.');try{await F.updateDoc(F.doc(db,'divisoes',id,'reservas',b.dataset.uid),{status:'pago'});toast('Pagamento marcado como recebido.');drawDivisions()}catch(err){console.error(err);toast('Não foi possível atualizar a reserva.')}}
+ if(b.dataset.div==='release'&&S.admin){const rr=F.doc(db,'divisoes',id,'reservas',b.dataset.uid);try{await F.runTransaction(db,async tx=>{const p=await tx.get(F.doc(db,'divisoes',id)),r=await tx.get(rr);if(!p.exists()||!r.exists())return;const v=p.data(),x=r.data();if(['aguardando_pagamento','pago'].includes(x.status))tx.update(F.doc(db,'divisoes',id),{reservados:Math.max(0,(v.reservados||0)-x.qtd)});tx.update(rr,{status:'cancelada'})});toast('Vaga liberada.');drawDivisions()}catch(err){console.error(err);toast('Não foi possível liberar a vaga.')}}
+}
+$('#divisionsContent').addEventListener('click',divisionAction);
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.page));
 const communityToggle=$('#communityToggle'),communityMenu=$('#communityMenu');
 const closeCommunity=()=>{communityMenu.hidden=true;communityToggle.setAttribute('aria-expanded','false')};
@@ -1063,6 +1123,7 @@ if(FIREBASE.apiKey){
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()},outage);
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
+    stopDivisionWatchers();
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
     {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
@@ -1072,7 +1133,7 @@ if(FIREBASE.apiKey){
         S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
       S.own=Object.fromEntries(Object.entries((await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{}).map(([c,n])=>[fx(c),n]));
       (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(fx(d.data().code)))}
-    account();redraw();drawBoxes();refreshAdmin();qa();drawStore();if(!S.user?.anon)showShopNotices(S.user?.uid);
+    account();redraw();drawBoxes();refreshAdmin();qa();drawStore();if(!S.user?.anon){showShopNotices(S.user?.uid);watchDivisionNotifications()}
   },outage);
   }catch(err){console.error(err);outage()}
 }

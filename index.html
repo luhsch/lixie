@@ -713,6 +713,27 @@
     .txt-format-options .txt-color-option { gap:9px; font-weight:650; }
     .txt-color-option input[type="color"] { width:42px; height:34px; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--surface); cursor:pointer; }
     .txt-color-option input[type="color"]:disabled { opacity:.45; cursor:not-allowed; }
+    .division-create { display:grid; gap:12px; margin:10px 0 18px; }
+    .division-create h3 { margin:0; }
+    .division-create label,.division-buy label,.division-admin-controls label { display:grid; gap:6px; color:var(--muted); font-size:12px; }
+    .division-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .division-card { display:grid; grid-template-columns:180px minmax(0,1fr); gap:16px; margin:12px 0; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 6px 20px #2730470d; }
+    .division-box-image { min-height:150px; overflow:hidden; display:grid; place-items:center; border-radius:12px; background:var(--accent-soft); }
+    .division-box-image img { width:100%; height:100%; min-height:150px; object-fit:contain; }
+    .division-main { min-width:0; }
+    .division-title,.division-facts,.division-buy,.division-admin-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+    .division-title h3 { margin:0 0 4px; }
+    .division-title p,.division-stage,.division-note { margin:4px 0 10px; color:var(--muted); font-size:13px; }
+    .division-facts { justify-content:flex-start; padding:10px 0; border-block:1px solid var(--line); font-size:13px; }
+    .division-facts span { padding-right:10px; }
+    .division-buy { justify-content:flex-start; margin:10px 0; }
+    .division-buy .control { min-width:90px; }
+    .division-roster { margin-top:12px; font-size:13px; }
+    .division-roster summary { cursor:pointer; font-weight:700; }
+    .division-roster ul { padding-left:20px; }
+    .division-admin-controls { display:grid; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+    .division-admin-row { padding:7px 0; border-bottom:1px solid var(--line); font-size:12px; }
+    @media(max-width:620px) { .division-card { grid-template-columns:1fr; } .division-box-image,.division-box-image img { min-height:180px; max-height:240px; } .division-form-grid { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
@@ -745,6 +766,7 @@
         <button class="tab active" data-page="boxes">Boxes</button>
         <button class="tab" data-page="checklist">Checklist</button>
         <button class="tab" data-page="loja">Loja</button>
+        <button class="tab" data-page="divisoes" id="divisoesTab" hidden>Divisões</button>
         <button class="tab" data-page="autenticidade">Autenticidade</button>
         <button class="tab" data-page="desejos">Lista de Desejos</button>
         <button class="tab" data-page="perguntas">Perguntas</button>
@@ -765,6 +787,8 @@
       <section class="page" id="checklist"><div class="page-heading"><h2>Checklist</h2></div><div data-view="checklist"></div></section>
 
       <section class="page" id="loja"><div class="page-heading"><div><h2>Loja</h2><p>Cartas à venda e trocas entre colecionadores.</p></div></div><div id="storeContent"></div></section>
+
+      <section class="page" id="divisoes"><div class="page-heading"><div><h2>Divisões de box</h2><p>Reserve pacotes de uma box importada em grupo.</p></div></div><div id="divisionsContent"></div></section>
 
       <section class="page" id="autenticidade">
         <div class="page-heading"><h2>Autenticidade</h2></div>
@@ -874,7 +898,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261210-spacing-sort-answers"></script>
+  <script src="config.js"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-pullsets"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
