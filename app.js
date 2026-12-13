@@ -49,7 +49,7 @@ const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<op
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},heartCountsLoaded:false,prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
 const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
-let F,A,db,auth,firebaseApp,pushApi,pushMessaging,pushMessageAttached=false,pushEnabled=false,pushTokenId='';
+let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
 const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
 
@@ -335,56 +335,10 @@ function accountBoxProgressMarkup(){
   }).join('');
 }
 function refreshAccountBoxProgress(){const el=$('#accountBoxProgress');if(el)el.innerHTML=accountBoxProgressMarkup()}
-async function registerPushNotifications(button,askPermission=true){
- if(!S.user||S.user.anon)return toast('Entre na sua conta para ativar notificações.');
- if(!('Notification'in window)||!('serviceWorker'in navigator))return toast('Este navegador não oferece notificações push.');
- if(!FIREBASE.vapidKey)return toast('A chave VAPID não está preenchida em config.js nesta versão do site.');
- try{
-  let permission=Notification.permission;if(askPermission&&permission!=='granted')permission=await Notification.requestPermission();
-  if(permission!=='granted')return toast('Permita as notificações do Lixie nas configurações do navegador.');
-  let reg=await navigator.serviceWorker.getRegistration(new URL('./',document.baseURI).href);
-  if(!reg)reg=await navigator.serviceWorker.register(new URL('sw.js',document.baseURI));
-  await reg.update().catch(()=>{});
-  reg=await navigator.serviceWorker.ready;
-  if(!reg.active||reg.active.state!=='activated')throw new DOMException('O service worker ainda não está ativo. Atualize a página e tente novamente.','InvalidStateError');
-  if(!pushApi){pushApi=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');if(!(await pushApi.isSupported()))return toast('Push do Firebase não é compatível com este navegador.')}
-  pushMessaging=pushMessaging||pushApi.getMessaging(firebaseApp);
-  const token=await pushApi.getToken(pushMessaging,{vapidKey:FIREBASE.vapidKey,serviceWorkerRegistration:reg});
-  if(!token)throw Error('FCM não gerou um token para este dispositivo.');
-  const tokenId=token.replace(/[/.]/g,'_');pushTokenId=tokenId;
-  await F.setDoc(F.doc(db,'usuarios',S.user.uid,'pushTokens',tokenId),{token,atualizado:F.serverTimestamp(),navegador:navigator.userAgent.slice(0,180)});
-  localStorage.setItem(pushOptOutKey(S.user.uid),'0');localStorage.setItem(pushTokenKey(S.user.uid),tokenId);pushEnabled=true;
-  if(!pushMessageAttached){pushApi.onMessage(pushMessaging,payload=>{const d=payload.data||{};navigator.serviceWorker.ready.then(r=>r.showNotification(d.title||'✨ Uma novidade na Lixie',{body:d.body||'Confira as novidades da comunidade.',icon:new URL('assets/lixie-app-192.png',document.baseURI).href,badge:new URL('assets/lixie-app-192.png',document.baseURI).href,color:'#d94b9a',tag:d.tag||'lixie-aviso',renotify:true,vibrate:[80,40,80],actions:[{action:'open',title:'Ver agora'},{action:'dismiss',title:'Depois'}],data:{url:d.url||new URL('./#divisoes',document.baseURI).href}}))});pushMessageAttached=true}
-  if(button)button.textContent='Notificações ativadas neste dispositivo';
-  toast('Notificações ativadas neste dispositivo.');
- }catch(err){console.error('Falha ao ativar push:',err);toast(pushErrorMessage(err))}
-}
-const pushOptOutKey=uid=>`lixie-push-off:${uid}`,pushTokenKey=uid=>`lixie-push-token:${uid}`;
-function pushErrorMessage(err){const code=String(err?.code||''),name=String(err?.name||''),message=String(err?.message||'');if(code==='messaging/invalid-vapid-key'||/vapid/i.test(message))return 'A chave VAPID foi rejeitada pelo Firebase. Confira a chave pública configurada no site.';if(code==='messaging/permission-blocked'||(typeof Notification!=='undefined'&&Notification.permission==='denied'))return 'As notificações estão bloqueadas nas configurações do navegador.';if(code==='permission-denied')return 'O Firestore bloqueou o cadastro. Publique as regras atualizadas.';if(code==='messaging/unsupported-browser'||code==='messaging/unsupported-browser-environment')return 'Este navegador ou contexto não oferece push. Abra o site por HTTPS e atualize o navegador.';if(code==='messaging/token-subscribe-failed'||code==='messaging/token-unsubscribe-failed')return 'O Firebase não conseguiu registrar este dispositivo. Confira a configuração do Cloud Messaging.';if(/Registration failed - push service error/i.test(message))return 'O serviço de push deste navegador recusou o cadastro do PC. O service worker já está ativo; tente no Chrome ou Edge atualizados, sem VPN/proxy ou bloqueadores, e confira se o navegador permite mensagens push do Google. No Brave, ative “Usar serviços do Google para mensagens push”.';if(name==='AbortError'||Number(err?.code)===20)return `O navegador cancelou a inscrição push (código 20). Detalhe: ${message||'sem mensagem do navegador'}`;return `Falha ao ativar notificações${code?' ('+code+')':''}${name?' ['+name+']':''}: ${message||'erro sem detalhes'}`}
-function updatePushButton(){const button=$('#enableDeviceNotifications');if(button)button.textContent=pushEnabled?'Desativar notificações neste dispositivo':'Ativar notificações'}
-async function disablePushNotifications(button){
- if(!S.user||S.user.anon)return;
- const uid=S.user.uid;button.disabled=true;
- try{
-  if(!pushApi)pushApi=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');
-  pushMessaging=pushMessaging||pushApi.getMessaging(firebaseApp);
-  let tokenId=pushTokenId||localStorage.getItem(pushTokenKey(uid))||'';
-  if(!tokenId&&FIREBASE.vapidKey&&Notification.permission==='granted'){
-   const token=await pushApi.getToken(pushMessaging,{vapidKey:FIREBASE.vapidKey,serviceWorkerRegistration:await navigator.serviceWorker.ready});
-   if(token)tokenId=token.replace(/[/.]/g,'_');
-  }
-  await pushApi.deleteToken(pushMessaging);
-  if(tokenId)await F.deleteDoc(F.doc(db,'usuarios',uid,'pushTokens',tokenId));
-  pushTokenId='';pushEnabled=false;localStorage.setItem(pushOptOutKey(uid),'1');localStorage.removeItem(pushTokenKey(uid));updatePushButton();
-  toast('Notificações desativadas neste dispositivo. A permissão do navegador continua ativa para que você possa reativá-las depois.');
- }catch(err){console.error('Falha ao desativar push:',err);toast(pushErrorMessage(err))}
- finally{button.disabled=false}
-}
-async function restorePushSubscription(){if(!S.user||S.user.anon)return;pushEnabled=localStorage.getItem(pushOptOutKey(S.user.uid))!=='1'&&!!localStorage.getItem(pushTokenKey(S.user.uid));updatePushButton();if(localStorage.getItem(pushOptOutKey(S.user.uid))==='1'||typeof Notification==='undefined'||Notification.permission!=='granted'||!FIREBASE.vapidKey)return;await registerPushNotifications(null,false)}
 function account(first=false){
   const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';$('#divisoesTab').hidden=!logged;
   if(!db){el.innerHTML='<p role="status" aria-live="polite">Carregando, aguarde…</p>';return}
-  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><section class="division-notifications"><h4>Notificações neste dispositivo</h4><p class="muted">Receba avisos de novas divisões, vendedores, ofertas da sua lista de desejos e atualizações das suas boxes. Ative em cada navegador e dispositivo.</p><button type="button" class="soft-button" id="enableDeviceNotifications">Ativar notificações</button></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const notify=$('#enableDeviceNotifications');if(notify){updatePushButton();notify.onclick=()=>pushEnabled?disablePushNotifications(notify):registerPushNotifications(notify)}const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
+  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
   el.innerHTML=`<form class="account-card account-login-form"><p>A conta é opcional.</p><div class="account-login-fields"><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}</div>
   <div class="account-login-actions"><button class="primary-button">${first?'Criar conta':'Entrar'}</button><button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button></div>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
@@ -669,8 +623,7 @@ async function removeShopOffer(code){
   if(adminRemoving&&!confirm(`Excluir ${code} do anúncio de ${p.nome}?`))return;
   try{
     const offerRef=F.doc(db,'lojas',p.uid,'ofertas',id(code));
-    if(adminRemoving){const noticeRef=F.doc(F.collection(db,'avisos_loja',p.uid,'itens')),batch=F.writeBatch(db);batch.delete(offerRef);batch.set(noticeRef,{titulo:'Carta removida da Loja',texto:`O item ${code} foi removido do seu anúncio pela administração.`,t:F.serverTimestamp()});await batch.commit()}
-    else await F.deleteDoc(offerRef);
+    await F.deleteDoc(offerRef);
     SHOP.offers=SHOP.offers.filter(x=>x.codigo!==code);drawShopSeller();toast('Carta removida do anúncio.')
   }
   catch(err){console.error('Falha ao remover carta da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a remoção. Confira as regras publicadas.':'Não foi possível remover a carta.')}
@@ -681,29 +634,18 @@ async function deleteShopDocuments(refs){
 async function adminDeleteShop(uid){
   if(!S.admin||!uid)return;
   const seller=SHOP.profiles.find(p=>p.uid===uid)||SHOP.profile;
-  if(!seller||!confirm(`Excluir a loja de ${seller.nome} e todos os itens anunciados? O vendedor receberá um aviso ao entrar no site.`))return;
+  if(!seller||!confirm(`Excluir a loja de ${seller.nome} e todos os itens anunciados?`))return;
   try{
     const [offers,wanted]=await Promise.all([F.getDocs(F.collection(db,'lojas',uid,'ofertas')),F.getDocs(F.collection(db,'lojas',uid,'quer'))]);
     const refs=[...offers.docs,...wanted.docs].map(d=>d.ref);await deleteShopDocuments(refs);
     const userRef=F.doc(db,'usuarios',uid),requestRef=F.doc(db,'solicitacoes_loja',uid),[userDoc,requestDoc]=await Promise.all([F.getDoc(userRef),F.getDoc(requestRef)]);
-    const noticeRef=F.doc(F.collection(db,'avisos_loja',uid,'itens')),batch=F.writeBatch(db);
+    const batch=F.writeBatch(db);
     batch.delete(F.doc(db,'lojas',uid));if(userDoc.exists())batch.update(userRef,{loja:false});if(requestDoc.exists())batch.update(requestRef,{status:'removida',revisado:F.serverTimestamp()});
-    batch.set(noticeRef,{titulo:'Sua loja foi removida',texto:'A administração removeu sua loja e os itens que estavam anunciados. Entre em contato com a equipe se precisar de mais informações.',t:F.serverTimestamp()});await batch.commit();
+    await batch.commit();
     SHOP.profiles=SHOP.profiles.filter(p=>p.uid!==uid);
     if(SHOP.sellerId===uid){SHOP.page='list';SHOP.sellerId='';SHOP.manage=false;SHOP.profile=null;SHOP.offers=[];SHOP.wantedCards=[]}
-    toast('Loja excluída. O vendedor verá um aviso ao entrar.');await drawStore();
+    toast('Loja excluída.');await drawStore();
   }catch(err){console.error('Falha ao excluir loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a exclusão. Confira as regras publicadas.':'Não foi possível excluir a loja.')}
-}
-async function showShopNotices(uid){
-  if(!uid||!db)return;
-  try{
-    const snap=await F.getDocs(F.collection(db,'avisos_loja',uid,'itens'));
-    if(snap.empty)return;
-    const notices=snap.docs,d=document.getElementById('shopNoticesDlg')||document.body.appendChild(document.createElement('dialog'));d.id='shopNoticesDlg';
-    d.innerHTML=`<div class="shop-notice-dialog"><span class="shop-notice-kicker">Aviso da Loja</span><h2>Atualização sobre seu anúncio</h2>${notices.map(n=>{const v=n.data();return `<article><h3>${esc(v.titulo||'Aviso')}</h3><p>${esc(v.texto||'A equipe atualizou seu anúncio.')}</p></article>`}).join('')}<button type="button" class="primary-button" data-shop-notice-close>Entendi</button></div>`;
-    d.querySelector('[data-shop-notice-close]').onclick=async()=>{try{await Promise.all(notices.map(n=>F.deleteDoc(n.ref)))}catch(err){console.error('Não foi possível marcar os avisos como lidos:',err)}d.close()};
-    if(!d.open)d.showModal();
-  }catch(err){console.error('Não foi possível carregar os avisos da Loja:',err)}
 }
 function changeShopQuantity(code,delta){
   const isHave=SHOP.mode==='Troca'&&SHOP.step==='trade-have',selection=isHave?SHOP.have:SHOP.mode==='Troca'?SHOP.want:SHOP.cart;
@@ -897,7 +839,21 @@ function drawBlocks(){
 const GUIDE_DEFAULT={title:'Identifique sinais de falsificação',description:'Um guia visual para avaliar cartas, pacotes e boxes.',bannerColor:'#f4e7f2',textColor:'#26364a',columns:2};
 const GUIDE_TYPES={titulo:'Título',texto:'Texto',imagem:'Imagem',link:'Link'};
 const safeHex=x=>/^#[\da-f]{6}$/i.test(String(x||''))?String(x):'';
-function sanitizeGuideHTML(raw=''){
+function guideRgb(value){
+ const hex=safeHex(value);if(hex)return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+ const m=String(value||'').match(/rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/i);return m?[Number(m[1]),Number(m[2]),Number(m[3])]:null;
+}
+function guideMix(color,themeColor,weight=.24){
+ const a=guideRgb(color),b=guideRgb(themeColor);if(!a||!b)return color;
+ return '#'+a.map((x,i)=>Math.round(x*weight+b[i]*(1-weight)).toString(16).padStart(2,'0')).join('');
+}
+function guideReadableColor(color,background){
+ const fg=guideRgb(color),bg=guideRgb(background);if(!fg||!bg)return '';
+ const lum=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+ const [a,b]=[lum(fg),lum(bg)].sort((x,y)=>y-x);return (a+.05)/(b+.05)>=4.5?color:'';
+}
+function guideThemeColor(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim()}
+function sanitizeGuideHTML(raw='',contrastBackground=''){
  const doc=new DOMParser().parseFromString(String(raw),'text/html');
  const sizes={1:10,2:12,3:14,4:16,5:20,6:26,7:32};
  const walk=n=>{
@@ -909,15 +865,16 @@ function sanitizeGuideHTML(raw=''){
   if(t==='p'||t==='div'||/^h[1-6]$/.test(t)){const tag=t==='div'?'p':t,align=['left','center','right','justify'].includes(n.style.textAlign)?n.style.textAlign:'';return '<'+tag+(align?' style="text-align:'+align+'"':'')+'>'+inside+'</'+tag+'>';}
   if(t==='span'||t==='font'){
    const color=safeHex(t==='font'?n.getAttribute('color'):n.style.color);
+   const readableColor=contrastBackground?guideReadableColor(color,contrastBackground):color;
    const size=t==='font'?sizes[Number(n.getAttribute('size'))]:Math.max(10,Math.min(36,parseInt(n.style.fontSize,10)||0));
-   const style=[color?'color:'+color:'',size?'font-size:'+size+'px':''].filter(Boolean).join(';');
+   const style=[readableColor?'color:'+readableColor:'',size?'font-size:'+size+'px':''].filter(Boolean).join(';');
    return style?'<span style="'+style+'">'+inside+'</span>':inside;
   }
   return inside;
  };
  return [...doc.body.childNodes].map(walk).join('').slice(0,12000);
 }
-function guideMarkup(html,plain=''){return sanitizeGuideHTML(html||esc(plain||''))}
+function guideMarkup(html,plain='',contrastBackground=''){return sanitizeGuideHTML(html||esc(plain||''),contrastBackground)}
 function validGuideLink(value){try{const u=new URL(String(value||''));return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
 function drawGuide(){
  const el=$('#guideContent');if(!el)return;
@@ -925,10 +882,11 @@ function drawGuide(){
  const ed=S.admin&&S.edit,cfg=Object.assign({},GUIDE_DEFAULT,S.txt.autenticidade_config||{}),L=Array.isArray(S.txt.autenticidade_editor_blocks)?S.txt.autenticidade_editor_blocks:[];
  cfg.columns=Math.max(1,Math.min(4,Number(cfg.columns)||2));cfg.bannerColor=safeHex(cfg.bannerColor)||GUIDE_DEFAULT.bannerColor;cfg.textColor=safeHex(cfg.textColor)||GUIDE_DEFAULT.textColor;
  const toolbar=ed?'<div class="guide-admin-bar"><button class="soft-button" data-guide="settings">⚙️ Capa e layout</button><button class="primary-button" data-guide="add">➕ Adicionar bloco</button></div>':'';
- const hero='<header class="guide-hero" style="background-color:'+cfg.bannerColor+';color:'+cfg.textColor+'"><h2>'+esc(cfg.title||GUIDE_DEFAULT.title)+'</h2><p>'+esc(cfg.description||'')+'</p></header>';
+ const bannerBg=guideMix(cfg.bannerColor,guideThemeColor('--accent-soft'),.24),bannerText=guideReadableColor(cfg.textColor,bannerBg)||'var(--ink)';
+ const hero='<header class="guide-hero" style="background-color:'+bannerBg+';color:'+bannerText+'"><h2>'+esc(cfg.title||GUIDE_DEFAULT.title)+'</h2><p>'+esc(cfg.description||'')+'</p></header>';
  const blocks=L.map((b,i)=>{
-  const span=Math.max(1,Math.min(cfg.columns,Number(b.span)||1)),styles=[safeHex(b.textColor)?'color:'+safeHex(b.textColor):'',safeHex(b.backgroundColor)?'background-color:'+safeHex(b.backgroundColor):'','grid-column:span '+span].filter(Boolean).join(';');
-  const title=b.title?'<h3>'+esc(b.title)+'</h3>':'',body=guideMarkup(b.html,b.body||'');let inside='';
+  const span=Math.max(1,Math.min(cfg.columns,Number(b.span)||1)),blockBg=guideMix(safeHex(b.backgroundColor)||guideThemeColor('--surface'),guideThemeColor('--surface'),.24),blockText=guideReadableColor(safeHex(b.textColor),blockBg)||'var(--ink)',styles='color:'+blockText+';background-color:'+blockBg+';grid-column:span '+span;
+  const title=b.title?'<h3>'+esc(b.title)+'</h3>':'',body=guideMarkup(b.html,b.body||'',blockBg);let inside='';
   if(b.type==='imagem')inside='<img data-guide-image="'+esc(b.imageKey||'')+'" alt="'+esc(b.alt||b.title||'Imagem do guia')+'" loading="lazy"><p class="guide-caption">'+esc(b.caption||'')+'</p>';
   else if(b.type==='link'){const url=validGuideLink(b.url);inside=title+'<div class="guide-rich-text">'+body+'</div>'+(url?'<a class="guide-link-button" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(b.label||'Abrir link')+'</a>':'')}
   else if(b.type==='titulo')inside='<h3>'+esc(b.title||'Título')+'</h3>'+(b.html?'<div>'+body+'</div>':(b.body?'<p>'+esc(b.body)+'</p>':''));
@@ -955,16 +913,16 @@ function openGuideBlockEditor(block={},index=-1){
  if(!S.admin||!db)return;const d=document.createElement('dialog');d.className='guide-edit-dialog';
  const selected=block.type||'texto',options=Object.entries(GUIDE_TYPES).map(([k,v])=>'<option value="'+k+'"'+(selected===k?' selected':'')+'>'+v+'</option>').join('');
  const sizes=[['1','10 px'],['2','12 px'],['3','14 px'],['4','16 px'],['5','20 px'],['6','26 px'],['7','32 px']];
- d.innerHTML='<form method="dialog" class="account-card"><h3>'+(index<0?'Adicionar bloco':'Editar bloco')+'</h3><label>Tipo<select id="gType" class="control">'+options+'</select></label><label>Título<input id="gBlockTitle" class="control" maxlength="120" value="'+esc(block.title||'')+'"></label><div class="guide-rich-field"><span class="guide-rich-field-label">Texto</span><div class="guide-rich-toolbar"><button type="button" data-cmd="bold" title="Negrito"><b>N</b></button><button type="button" data-cmd="italic" title="Itálico"><i>I</i></button><button type="button" data-cmd="underline" title="Sublinhado"><u>S</u></button><button type="button" data-cmd="strikeThrough" title="Tachado"><s>T</s></button><button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">• Lista</button><button type="button" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button><button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda">⇤</button><button type="button" data-cmd="justifyCenter" title="Centralizar">↔</button><button type="button" data-cmd="justifyRight" title="Alinhar à direita">⇥</button><button type="button" data-cmd="removeFormat" title="Limpar formatação">Limpar</button><label>Cor<input id="gInlineColor" type="color" value="#26364a"></label><label>Tamanho<select id="gFontSize">'+sizes.map(x=>'<option value="'+x[0]+'"'+(x[0]==='3'?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div id="gHTML" class="guide-rich-editor" contenteditable="true" role="textbox" aria-multiline="true">'+guideMarkup(block.html,block.body||'')+'</div></div><label>Link<input id="gURL" class="control" type="url" maxlength="500" value="'+esc(block.url||'')+'" placeholder="https://..."></label><label>Texto do botão<input id="gLabel" class="control" maxlength="60" value="'+esc(block.label||'Abrir link')+'"></label><label>Imagem<input id="gImage" class="control" type="file" accept="image/*"><small class="muted">'+(block.imageKey?'Já há uma imagem salva; escolha outra para substituí-la.':'')+'</small></label><label>Descrição da imagem<input id="gAlt" class="control" maxlength="180" value="'+esc(block.alt||'')+'"></label><label>Legenda da imagem<input id="gCaption" class="control" maxlength="180" value="'+esc(block.caption||'')+'"></label><div class="guide-settings-colors"><label>Cor do bloco<input id="gBlockColor" type="color" value="'+(safeHex(block.textColor)||'#26364a')+'"></label><label>Fundo<input id="gBlockBG" type="color" value="'+(safeHex(block.backgroundColor)||'#ffffff')+'"></label><label>Colunas ocupadas<select id="gSpan" class="control">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(Number(block.span||1)===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div><p class="muted">Selecione uma palavra ou frase e aplique estilo, alinhamento, cor ou tamanho.</p><p><button class="primary-button" type="button" data-save>Salvar bloco</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></form>';
+ d.innerHTML='<form method="dialog" class="account-card"><h3>'+(index<0?'Adicionar bloco':'Editar bloco')+'</h3><label>Tipo<select id="gType" class="control">'+options+'</select></label><label>Título<input id="gBlockTitle" class="control" maxlength="120" value="'+esc(block.title||'')+'"></label><div class="guide-rich-field"><span class="guide-rich-field-label">Texto</span><div class="guide-rich-toolbar"><button type="button" data-cmd="bold" title="Negrito" aria-label="Negrito"><b>N</b></button><button type="button" data-cmd="italic" title="Itálico" aria-label="Itálico"><i>I</i></button><button type="button" data-cmd="underline" title="Sublinhado" aria-label="Sublinhado"><u>S</u></button><button type="button" data-cmd="strikeThrough" title="Tachado" aria-label="Tachado"><s>T</s></button><button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">• Lista</button><button type="button" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button><button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda">⇤</button><button type="button" data-cmd="justifyCenter" title="Centralizar">↔</button><button type="button" data-cmd="justifyRight" title="Alinhar à direita">⇥</button><button type="button" data-cmd="removeFormat" title="Limpar formatação">Limpar</button><label>Cor<input id="gInlineColor" type="color" value="#26364a"></label><label>Tamanho<select id="gFontSize">'+sizes.map(x=>'<option value="'+x[0]+'"'+(x[0]==='3'?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div id="gHTML" class="guide-rich-editor" contenteditable="true" tabindex="0" role="textbox" aria-label="Texto do bloco" aria-multiline="true" data-placeholder="Clique ou toque aqui para escrever...">'+guideMarkup(block.html,block.body||'')+'</div></div><label>Link<input id="gURL" class="control" type="url" maxlength="500" value="'+esc(block.url||'')+'" placeholder="https://..."></label><label>Texto do botão<input id="gLabel" class="control" maxlength="60" value="'+esc(block.label||'Abrir link')+'"></label><label>Imagem<input id="gImage" class="control" type="file" accept="image/*"><small class="muted">'+(block.imageKey?'Já há uma imagem salva; escolha outra para substituí-la.':'')+'</small></label><label>Descrição da imagem<input id="gAlt" class="control" maxlength="180" value="'+esc(block.alt||'')+'"></label><label>Legenda da imagem<input id="gCaption" class="control" maxlength="180" value="'+esc(block.caption||'')+'"></label><div class="guide-settings-colors"><label>Cor do bloco<input id="gBlockColor" type="color" value="'+(safeHex(block.textColor)||'#26364a')+'"></label><label>Fundo<input id="gBlockBG" type="color" value="'+(safeHex(block.backgroundColor)||'#ffffff')+'"></label><label>Colunas ocupadas<select id="gSpan" class="control">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(Number(block.span||1)===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div><p class="muted">Selecione uma palavra ou frase e aplique estilo, alinhamento, cor ou tamanho. As cores são ajustadas ao tema atual para manter a leitura.</p><p><button class="primary-button" type="button" data-save>Salvar bloco</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></form>';
  document.body.append(d);const editor=d.querySelector('#gHTML');let savedRange=null;
- const rememberSelection=()=>{const sel=getSelection();if(sel&&sel.rangeCount&&editor.contains(sel.anchorNode))savedRange=sel.getRangeAt(0).cloneRange()};
- const restoreSelection=()=>{editor.focus();if(savedRange){const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange)}};
+ const rememberSelection=()=>{const sel=getSelection();if(sel&&sel.rangeCount&&editor.contains(sel.anchorNode)&&editor.contains(sel.focusNode))savedRange=sel.getRangeAt(0).cloneRange()};
+ const restoreSelection=()=>{editor.focus({preventScroll:true});if(savedRange){const sel=getSelection();try{sel.removeAllRanges();sel.addRange(savedRange)}catch{savedRange=null}}};
  const syncToolbarState=()=>d.querySelectorAll('[data-cmd]').forEach(btn=>{const active=btn.dataset.cmd!=='removeFormat'&&document.queryCommandState(btn.dataset.cmd);btn.classList.toggle('active',active);if(btn.dataset.cmd!=='removeFormat')btn.setAttribute('aria-pressed',String(active))});
  const onSelectionChange=()=>{const sel=getSelection();if(sel&&sel.anchorNode&&editor.contains(sel.anchorNode)){rememberSelection();syncToolbarState()}};
- editor.addEventListener('mouseup',syncToolbarState);editor.addEventListener('keyup',syncToolbarState);editor.addEventListener('input',syncToolbarState);document.addEventListener('selectionchange',onSelectionChange);
- d.querySelectorAll('[data-cmd]').forEach(btn=>{if(btn.dataset.cmd!=='removeFormat')btn.setAttribute('aria-pressed','false');btn.onmousedown=e=>{e.preventDefault();rememberSelection();restoreSelection();document.execCommand(btn.dataset.cmd,false,null);rememberSelection();syncToolbarState()}});
- const colorInput=d.querySelector('#gInlineColor');colorInput.onmousedown=rememberSelection;colorInput.oninput=e=>{restoreSelection();document.execCommand('foreColor',false,e.target.value);rememberSelection();syncToolbarState()};
- const sizeSelect=d.querySelector('#gFontSize');sizeSelect.onmousedown=rememberSelection;sizeSelect.onchange=e=>{restoreSelection();document.execCommand('fontSize',false,e.target.value);rememberSelection();syncToolbarState()};
+ editor.addEventListener('click',()=>editor.focus({preventScroll:true}));editor.addEventListener('mouseup',syncToolbarState);editor.addEventListener('keyup',syncToolbarState);editor.addEventListener('input',syncToolbarState);editor.addEventListener('focus',syncToolbarState);document.addEventListener('selectionchange',onSelectionChange);
+ d.querySelectorAll('[data-cmd]').forEach(btn=>{if(btn.dataset.cmd!=='removeFormat')btn.setAttribute('aria-pressed','false');btn.addEventListener('pointerdown',e=>{rememberSelection();if(e.pointerType!=='')e.preventDefault()});btn.addEventListener('click',()=>{rememberSelection();restoreSelection();document.execCommand(btn.dataset.cmd,false,null);rememberSelection();syncToolbarState()})});
+ const colorInput=d.querySelector('#gInlineColor');colorInput.addEventListener('pointerdown',rememberSelection);colorInput.oninput=e=>{restoreSelection();document.execCommand('foreColor',false,e.target.value);rememberSelection();syncToolbarState()};
+ const sizeSelect=d.querySelector('#gFontSize');sizeSelect.addEventListener('pointerdown',rememberSelection);sizeSelect.onchange=e=>{restoreSelection();document.execCommand('fontSize',false,e.target.value);rememberSelection();syncToolbarState()};
  d.querySelector('[data-cancel]').onclick=()=>d.close();
  d.querySelector('[data-save]').onclick=async()=>{const type=$('#gType').value,title=$('#gBlockTitle').value.trim(),html=sanitizeGuideHTML(editor.innerHTML),url=$('#gURL').value.trim(),file=$('#gImage').files[0];if(type==='link'&&!validGuideLink(url))return toast('O link precisa começar com http:// ou https://');if(type==='imagem'&&!file&&!block.imageKey)return toast('Escolha uma imagem para este bloco.');if(!title&&!html&&type!=='imagem'&&type!=='link')return toast('Adicione um título ou texto ao bloco.');
   const btn=d.querySelector('[data-save]');btn.disabled=true;
@@ -1196,11 +1154,8 @@ function restoreRoute(){
 }
 /* divisões de box: reserva confirmada, vagas atômicas e acompanhamento */
 const DIV_STAGE_LABELS={aguardando:'Aguardando envio',china:'Em transporte na China',brasil:'Em transporte no Brasil',organizador:'Chegou à casa do organizador',compradores:'Enviado aos compradores'};
-let divisionRows=[],divisionUnsubs=[];
-let divisionSeen=new Map(),divisionWatched=new Set();
+let divisionRows=[];
 let divisionExpiryTimer;
-function stopDivisionWatchers(){divisionUnsubs.forEach(fn=>fn());divisionUnsubs=[];divisionSeen.clear();divisionWatched.clear()}
-function watchDivisionNotifications(){stopDivisionWatchers();if(!S.user||S.user.anon||!db)return;const root=F.collection(db,'divisoes');const parent=F.onSnapshot(root,s=>s.docs.forEach(doc=>{const id=doc.id,v=doc.data(),before=divisionSeen.get(id),stage=v.etapa||'aguardando';if(before&&before.stage!==stage&&divisionSeen.has(`${id}:${S.user.uid}`)&&'Notification'in window&&Notification.permission==='granted')new Notification('Atualização da divisão',{body:`${boxDisplayName(v.box)}: ${DIV_STAGE_LABELS[stage]||stage}`});divisionSeen.set(id,{stage});if(divisionWatched.has(id))return;divisionWatched.add(id);const unsub=F.onSnapshot(F.collection(db,'divisoes',id,'reservas'),rs=>rs.docChanges().forEach(ch=>{const x=ch.doc.data();if(x.uid!==S.user?.uid)return;const key=`${id}:${ch.doc.id}`,old=divisionSeen.get(key),now=x.status;if(ch.type!=='added'&&old&&old!==now&&'Notification'in window&&Notification.permission==='granted')new Notification('Atualização da sua reserva',{body:`${boxDisplayName(v.box)}: ${now==='pago'?'pagamento marcado como recebido':now==='expirada'?'prazo de pagamento encerrado':'reserva atualizada'}`});divisionSeen.set(key,now)}));divisionUnsubs.push(unsub)}));divisionUnsubs.push(parent)}
 function divisionImage(key){return S.cache[key]||`img/${key}.png`}
 async function drawDivisions(){
  const el=$('#divisionsContent');if(!el)return;
@@ -1264,7 +1219,7 @@ if(FIREBASE.apiKey){
   try{
   const u='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
-  F=f;A=a;firebaseApp=app.initializeApp(FIREBASE);db=F.getFirestore(firebaseApp);auth=A.getAuth(firebaseApp);
+  F=f;A=a;const firebaseApp=app.initializeApp(FIREBASE);db=F.getFirestore(firebaseApp);auth=A.getAuth(firebaseApp);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>fn(d.id,d.data()));redraw()},outage);
   F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();
@@ -1272,7 +1227,6 @@ if(FIREBASE.apiKey){
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks();drawGuide()},outage);
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
-    stopDivisionWatchers();pushEnabled=false;pushTokenId='';
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();S.hearts={};S.heartCountsLoaded=false;
     if(S.f.boxcards?.by==='hearts')S.f.boxcards.by='rar';
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
@@ -1287,7 +1241,6 @@ if(FIREBASE.apiKey){
     if(S.admin)loadHeartCounts();
     if(document.querySelector('#perguntas.active'))qa();
     if(document.querySelector('#loja.active'))drawStore();
-    if(!S.user?.anon){showShopNotices(S.user?.uid);restorePushSubscription()}
   },outage);
   }catch(err){console.error(err);outage()}
 }

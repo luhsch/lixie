@@ -23,16 +23,6 @@ service cloud.firestore {
     allow create: if eu(u) && !banido() && total(c) == antes(c) + 1;
     allow delete: if eu(u) && !banido() && total(c) == antes(c) - 1;
    }
-   match /pushTokens/{tokenId} {
-    allow read: if eu(u);
-    allow create, update: if eu(u) && !banido()
-     && request.resource.data.keys().hasOnly(['token','atualizado','navegador'])
-     && request.resource.data.token is string && request.resource.data.token.size() >= 20
-     && request.resource.data.token.size() <= 4096
-     && request.resource.data.atualizado == request.time
-     && request.resource.data.navegador is string && request.resource.data.navegador.size() <= 180;
-    allow delete: if eu(u) || admin();
-   }
   }
   match /solicitacoes_loja/{u} {
    allow read: if eu(u) || admin();
@@ -76,16 +66,6 @@ service cloud.firestore {
      && (!('wishlist' in request.resource.data) || request.resource.data.wishlist is bool));
     allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
    }
-  }
-  match /avisos_loja/{u}/itens/{n} {
-   allow read: if eu(u) || admin();
-   allow create: if admin()
-    && request.resource.data.keys().hasOnly(['titulo','texto','t'])
-    && request.resource.data.titulo is string && request.resource.data.titulo.size() <= 100
-    && request.resource.data.texto is string && request.resource.data.texto.size() <= 500
-    && request.resource.data.t == request.time;
-   allow update: if false;
-   allow delete: if eu(u) || admin();
   }
   match /divisoes/{d} {
    allow read: if conta() && !banido();
