@@ -330,7 +330,11 @@ async function registerPushNotifications(button,askPermission=true){
  try{
   let permission=Notification.permission;if(askPermission&&permission!=='granted')permission=await Notification.requestPermission();
   if(permission!=='granted')return toast('Permita as notificações do Lixie nas configurações do navegador.');
-  const reg=await navigator.serviceWorker.ready;
+  let reg=await navigator.serviceWorker.getRegistration(new URL('./',document.baseURI).href);
+  if(!reg)reg=await navigator.serviceWorker.register(new URL('sw.js',document.baseURI));
+  await reg.update().catch(()=>{});
+  reg=await navigator.serviceWorker.ready;
+  if(!reg.active||reg.active.state!=='activated')throw new DOMException('O service worker ainda não está ativo. Atualize a página e tente novamente.','InvalidStateError');
   if(!pushApi){pushApi=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');if(!(await pushApi.isSupported()))return toast('Push do Firebase não é compatível com este navegador.')}
   pushMessaging=pushMessaging||pushApi.getMessaging(firebaseApp);
   const token=await pushApi.getToken(pushMessaging,{vapidKey:FIREBASE.vapidKey,serviceWorkerRegistration:reg});
@@ -344,7 +348,7 @@ async function registerPushNotifications(button,askPermission=true){
  }catch(err){console.error('Falha ao ativar push:',err);toast(pushErrorMessage(err))}
 }
 const pushOptOutKey=uid=>`lixie-push-off:${uid}`,pushTokenKey=uid=>`lixie-push-token:${uid}`;
-function pushErrorMessage(err){const code=String(err?.code||''),message=String(err?.message||'');if(code==='messaging/invalid-vapid-key'||/vapid/i.test(message))return 'A chave VAPID foi rejeitada. Confira se copiou a chave pública atual do Firebase.';if(code==='messaging/permission-blocked'||(typeof Notification!=='undefined'&&Notification.permission==='denied'))return 'As notificações estão bloqueadas nas configurações do navegador.';if(code==='permission-denied')return 'O Firestore bloqueou o cadastro. Publique as regras atualizadas.';if(code==='messaging/unsupported-browser'||code==='messaging/unsupported-browser-environment')return 'Este navegador ou contexto não oferece push. Abra o site por HTTPS e atualize o navegador.';if(code==='messaging/token-subscribe-failed'||code==='messaging/token-unsubscribe-failed')return 'O Firebase não conseguiu registrar este dispositivo. Confira a configuração do Cloud Messaging.';return `Não foi possível ativar o push (${code||message||'erro sem detalhes'}). Confira a chave VAPID, as regras publicadas e a configuração do Firebase.`}
+function pushErrorMessage(err){const code=String(err?.code||''),name=String(err?.name||''),message=String(err?.message||'');if(code==='messaging/invalid-vapid-key'||/vapid/i.test(message))return 'A chave VAPID foi rejeitada pelo Firebase. Confira a chave pública configurada no site.';if(code==='messaging/permission-blocked'||(typeof Notification!=='undefined'&&Notification.permission==='denied'))return 'As notificações estão bloqueadas nas configurações do navegador.';if(code==='permission-denied')return 'O Firestore bloqueou o cadastro. Publique as regras atualizadas.';if(code==='messaging/unsupported-browser'||code==='messaging/unsupported-browser-environment')return 'Este navegador ou contexto não oferece push. Abra o site por HTTPS e atualize o navegador.';if(code==='messaging/token-subscribe-failed'||code==='messaging/token-unsubscribe-failed')return 'O Firebase não conseguiu registrar este dispositivo. Confira a configuração do Cloud Messaging.';if(name==='AbortError'||Number(err?.code)===20)return `O navegador cancelou a inscrição push (código 20). Atualize a página e confira se sw.js está ativo. Detalhe: ${message||'sem mensagem do navegador'}`;return `Falha ao ativar notificações${code?' ('+code+')':''}${name?' ['+name+']':''}: ${message||'erro sem detalhes'}`}
 function updatePushButton(){const button=$('#enableDeviceNotifications');if(button)button.textContent=pushEnabled?'Desativar notificações neste dispositivo':'Ativar notificações'}
 async function disablePushNotifications(button){
  if(!S.user||S.user.anon)return;
@@ -877,9 +881,91 @@ function drawBlocks(){
       +(ed?`<button class="subtab" data-act="blocoadd" data-page="${p.id}">➕ Adicionar texto</button>`:'');
   });
 }
+const GUIDE_DEFAULT={title:'Identifique sinais de falsificação',description:'Um guia visual para avaliar cartas, pacotes e boxes.',bannerColor:'#f4e7f2',textColor:'#26364a',columns:2};
+const GUIDE_TYPES={titulo:'Título',texto:'Texto',imagem:'Imagem',link:'Link'};
+const safeHex=x=>/^#[\da-f]{6}$/i.test(String(x||''))?String(x):'';
+function sanitizeGuideHTML(raw=''){
+ const doc=new DOMParser().parseFromString(String(raw),'text/html');
+ const sizes={1:10,2:12,3:14,4:16,5:20,6:26,7:32};
+ const walk=n=>{
+  if(n.nodeType===Node.TEXT_NODE)return esc(n.nodeValue||'');
+  if(n.nodeType!==Node.ELEMENT_NODE)return '';
+  const t=n.tagName.toLowerCase(),inside=[...n.childNodes].map(walk).join('');
+  if(t==='br')return '<br>';
+  if(['b','strong','i','em','u','s','strike','del','ul','ol','li','blockquote'].includes(t))return '<'+t+'>'+inside+'</'+t+'>';
+  if(t==='p'||t==='div'||/^h[1-6]$/.test(t)){const tag=t==='div'?'p':t,align=['left','center','right','justify'].includes(n.style.textAlign)?n.style.textAlign:'';return '<'+tag+(align?' style="text-align:'+align+'"':'')+'>'+inside+'</'+tag+'>';}
+  if(t==='span'||t==='font'){
+   const color=safeHex(t==='font'?n.getAttribute('color'):n.style.color);
+   const size=t==='font'?sizes[Number(n.getAttribute('size'))]:Math.max(10,Math.min(36,parseInt(n.style.fontSize,10)||0));
+   const style=[color?'color:'+color:'',size?'font-size:'+size+'px':''].filter(Boolean).join(';');
+   return style?'<span style="'+style+'">'+inside+'</span>':inside;
+  }
+  return inside;
+ };
+ return [...doc.body.childNodes].map(walk).join('').slice(0,12000);
+}
+function guideMarkup(html,plain=''){return sanitizeGuideHTML(html||esc(plain||''))}
+function validGuideLink(value){try{const u=new URL(String(value||''));return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
+function drawGuide(){
+ const el=$('#guideContent');if(!el)return;
+ if(!el.dataset.bound){el.dataset.bound='1';el.addEventListener('click',guideClick)}
+ const ed=S.admin&&S.edit,cfg=Object.assign({},GUIDE_DEFAULT,S.txt.autenticidade_config||{}),L=Array.isArray(S.txt.autenticidade_editor_blocks)?S.txt.autenticidade_editor_blocks:[];
+ cfg.columns=Math.max(1,Math.min(4,Number(cfg.columns)||2));cfg.bannerColor=safeHex(cfg.bannerColor)||GUIDE_DEFAULT.bannerColor;cfg.textColor=safeHex(cfg.textColor)||GUIDE_DEFAULT.textColor;
+ const toolbar=ed?'<div class="guide-admin-bar"><button class="soft-button" data-guide="settings">⚙️ Capa e layout</button><button class="primary-button" data-guide="add">➕ Adicionar bloco</button></div>':'';
+ const hero='<header class="guide-hero" style="background-color:'+cfg.bannerColor+';color:'+cfg.textColor+'"><h2>'+esc(cfg.title||GUIDE_DEFAULT.title)+'</h2><p>'+esc(cfg.description||'')+'</p></header>';
+ const blocks=L.map((b,i)=>{
+  const span=Math.max(1,Math.min(cfg.columns,Number(b.span)||1)),styles=[safeHex(b.textColor)?'color:'+safeHex(b.textColor):'',safeHex(b.backgroundColor)?'background-color:'+safeHex(b.backgroundColor):'','grid-column:span '+span].filter(Boolean).join(';');
+  const title=b.title?'<h3>'+esc(b.title)+'</h3>':'',body=guideMarkup(b.html,b.body||'');let inside='';
+  if(b.type==='imagem')inside='<img data-guide-image="'+esc(b.imageKey||'')+'" alt="'+esc(b.alt||b.title||'Imagem do guia')+'" loading="lazy"><p class="guide-caption">'+esc(b.caption||'')+'</p>';
+  else if(b.type==='link'){const url=validGuideLink(b.url);inside=title+'<div class="guide-rich-text">'+body+'</div>'+(url?'<a class="guide-link-button" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(b.label||'Abrir link')+'</a>':'')}
+  else if(b.type==='titulo')inside='<h3>'+esc(b.title||'Título')+'</h3>'+(b.html?'<div>'+body+'</div>':(b.body?'<p>'+esc(b.body)+'</p>':''));
+  else inside=title+'<div class="guide-rich-text">'+body+'</div>';
+  const tools=ed?'<div class="guide-block-tools"><button class="soft-button" data-guide="edit" data-i="'+i+'">Editar</button><button class="soft-button" data-guide="move" data-i="'+i+'" data-d="-1" aria-label="Mover para cima">↑</button><button class="soft-button" data-guide="move" data-i="'+i+'" data-d="1" aria-label="Mover para baixo">↓</button><button class="soft-button danger" data-guide="delete" data-i="'+i+'">Apagar</button></div>':'';
+  return '<article class="guide-block" style="'+styles+'">'+inside+tools+'</article>';
+ }).join('');
+ el.innerHTML=toolbar+hero+(blocks?'<div class="guide-grid" style="--guide-columns:'+cfg.columns+'">'+blocks+'</div>':'<div class="guide-empty">'+(ed?'Adicione blocos para montar o tutorial.':'O tutorial está sendo preparado.')+'</div>');
+ el.querySelectorAll('[data-guide-image]').forEach(async img=>{const key=img.dataset.guideImage;if(!key)return;try{const ck='guide:'+key;if(S.cache[ck]){img.src=S.cache[ck];return}const snap=await F.getDoc(F.doc(db,'imagens',key)),src=snap.data()?.img;if(src){S.cache[ck]=src;img.src=src}}catch(err){console.warn('Imagem do guia indisponível.',err)}});
+}
+async function editGuideSettings(){
+ if(!S.admin||!db)return;const c=Object.assign({},GUIDE_DEFAULT,S.txt.autenticidade_config||{}),d=document.createElement('dialog');d.className='guide-edit-dialog';
+ d.innerHTML='<form method="dialog" class="account-card"><h3>Capa e layout do guia</h3><label>Título<input class="control" id="gTitle" maxlength="100" value="'+esc(c.title)+'"></label><label>Descrição<textarea class="control" id="gDesc" maxlength="400" rows="3">'+esc(c.description)+'</textarea></label><div class="guide-settings-colors"><label>Cor do banner<input id="gBanner" type="color" value="'+(safeHex(c.bannerColor)||GUIDE_DEFAULT.bannerColor)+'"></label><label>Cor do texto<input id="gText" type="color" value="'+(safeHex(c.textColor)||GUIDE_DEFAULT.textColor)+'"></label><label>Colunas<select id="gCols" class="control">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(Number(c.columns)===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div><p class="muted">Em telas pequenas, a página se ajusta para uma coluna.</p><p><button class="primary-button" type="button" data-save>Salvar</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></form>';
+ document.body.append(d);d.querySelector('[data-cancel]').onclick=()=>d.close();d.querySelector('[data-save]').onclick=async()=>{const value={title:$('#gTitle').value.trim(),description:$('#gDesc').value.trim(),bannerColor:$('#gBanner').value,textColor:$('#gText').value,columns:Number($('#gCols').value)};try{await saveTxt({autenticidade_config:value});S.txt.autenticidade_config=value;cacheText();d.close();drawGuide();toast('Capa e layout salvos.')}catch(err){console.error(err);toast('Não foi possível salvar o layout.')}};d.onclose=()=>d.remove();d.showModal();
+}
+async function saveGuideImage(file){
+ if(!file)return '';
+ const src=await createImageBitmap(file),scale=Math.min(1,1400/Math.max(src.width,src.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(src.width*scale));canvas.height=Math.max(1,Math.round(src.height*scale));canvas.getContext('2d').drawImage(src,0,0,canvas.width,canvas.height);
+ let data='',quality=.86;do{data=canvas.toDataURL('image/jpeg',quality);quality-=.1}while(data.length>720000&&quality>=.46);
+ if(data.length>720000)throw Error('A imagem ficou grande demais. Escolha uma imagem menor.');
+ const key='guide_'+F.doc(F.collection(db,'imagens')).id;await F.setDoc(F.doc(db,'imagens',key),{img:data});S.cache['guide:'+key]=data;return key;
+}
+function openGuideBlockEditor(block={},index=-1){
+ if(!S.admin||!db)return;const d=document.createElement('dialog');d.className='guide-edit-dialog';
+ const selected=block.type||'texto',options=Object.entries(GUIDE_TYPES).map(([k,v])=>'<option value="'+k+'"'+(selected===k?' selected':'')+'>'+v+'</option>').join('');
+ const sizes=[['1','10 px'],['2','12 px'],['3','14 px'],['4','16 px'],['5','20 px'],['6','26 px'],['7','32 px']];
+ d.innerHTML='<form method="dialog" class="account-card"><h3>'+(index<0?'Adicionar bloco':'Editar bloco')+'</h3><label>Tipo<select id="gType" class="control">'+options+'</select></label><label>Título<input id="gBlockTitle" class="control" maxlength="120" value="'+esc(block.title||'')+'"></label><label>Texto<div class="guide-rich-toolbar"><button type="button" data-cmd="bold" title="Negrito"><b>N</b></button><button type="button" data-cmd="italic" title="Itálico"><i>I</i></button><button type="button" data-cmd="underline" title="Sublinhado"><u>S</u></button><button type="button" data-cmd="strikeThrough" title="Tachado"><s>T</s></button><button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">• Lista</button><button type="button" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button><button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda">⇤</button><button type="button" data-cmd="justifyCenter" title="Centralizar">↔</button><button type="button" data-cmd="justifyRight" title="Alinhar à direita">⇥</button><button type="button" data-cmd="removeFormat" title="Limpar formatação">Limpar</button><label>Cor<input id="gInlineColor" type="color" value="#26364a"></label><label>Tamanho<select id="gFontSize">'+sizes.map(x=>'<option value="'+x[0]+'"'+(x[0]==='3'?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div id="gHTML" class="guide-rich-editor" contenteditable="true" role="textbox" aria-multiline="true">'+guideMarkup(block.html,block.body||'')+'</div></label><label>Link<input id="gURL" class="control" type="url" maxlength="500" value="'+esc(block.url||'')+'" placeholder="https://..."></label><label>Texto do botão<input id="gLabel" class="control" maxlength="60" value="'+esc(block.label||'Abrir link')+'"></label><label>Imagem<input id="gImage" class="control" type="file" accept="image/*"><small class="muted">'+(block.imageKey?'Já há uma imagem salva; escolha outra para substituí-la.':'')+'</small></label><label>Descrição da imagem<input id="gAlt" class="control" maxlength="180" value="'+esc(block.alt||'')+'"></label><label>Legenda da imagem<input id="gCaption" class="control" maxlength="180" value="'+esc(block.caption||'')+'"></label><div class="guide-settings-colors"><label>Cor do bloco<input id="gBlockColor" type="color" value="'+(safeHex(block.textColor)||'#26364a')+'"></label><label>Fundo<input id="gBlockBG" type="color" value="'+(safeHex(block.backgroundColor)||'#ffffff')+'"></label><label>Colunas ocupadas<select id="gSpan" class="control">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(Number(block.span||1)===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div><p class="muted">Selecione uma palavra ou frase e aplique estilo, alinhamento, cor ou tamanho.</p><p><button class="primary-button" type="button" data-save>Salvar bloco</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></form>';
+ document.body.append(d);const editor=d.querySelector('#gHTML');let savedRange=null;
+ const rememberSelection=()=>{const sel=getSelection();if(sel&&sel.rangeCount&&editor.contains(sel.anchorNode))savedRange=sel.getRangeAt(0).cloneRange()};
+ const restoreSelection=()=>{editor.focus();if(savedRange){const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange)}};
+ editor.addEventListener('mouseup',rememberSelection);editor.addEventListener('keyup',rememberSelection);editor.addEventListener('input',rememberSelection);
+ d.querySelectorAll('[data-cmd]').forEach(btn=>btn.onmousedown=e=>{e.preventDefault();rememberSelection();restoreSelection();document.execCommand(btn.dataset.cmd,false,null);rememberSelection()});
+ const colorInput=d.querySelector('#gInlineColor');colorInput.onmousedown=rememberSelection;colorInput.oninput=e=>{restoreSelection();document.execCommand('foreColor',false,e.target.value);rememberSelection()};
+ const sizeSelect=d.querySelector('#gFontSize');sizeSelect.onmousedown=rememberSelection;sizeSelect.onchange=e=>{restoreSelection();document.execCommand('fontSize',false,e.target.value);rememberSelection()};
+ d.querySelector('[data-cancel]').onclick=()=>d.close();
+ d.querySelector('[data-save]').onclick=async()=>{const type=$('#gType').value,title=$('#gBlockTitle').value.trim(),html=sanitizeGuideHTML(editor.innerHTML),url=$('#gURL').value.trim(),file=$('#gImage').files[0];if(type==='link'&&!validGuideLink(url))return toast('O link precisa começar com http:// ou https://');if(type==='imagem'&&!file&&!block.imageKey)return toast('Escolha uma imagem para este bloco.');if(!title&&!html&&type!=='imagem'&&type!=='link')return toast('Adicione um título ou texto ao bloco.');
+  const btn=d.querySelector('[data-save]');btn.disabled=true;
+  try{let imageKey=block.imageKey||'';if(file)imageKey=await saveGuideImage(file);const next={type,title,html,url,label:$('#gLabel').value.trim(),alt:$('#gAlt').value.trim(),caption:$('#gCaption').value.trim(),textColor:$('#gBlockColor').value,backgroundColor:$('#gBlockBG').value,span:Number($('#gSpan').value)};if(imageKey)next.imageKey=imageKey;const L=[...(S.txt.autenticidade_editor_blocks||[])];if(index<0)L.push(next);else L[index]=next;await saveTxt({autenticidade_editor_blocks:L});S.txt.autenticidade_editor_blocks=L;cacheText();if(file&&block.imageKey&&block.imageKey!==imageKey)await F.deleteDoc(F.doc(db,'imagens',block.imageKey));d.close();drawGuide();toast('Bloco salvo.')}catch(err){console.error(err);btn.disabled=false;toast(err.message||'Não foi possível salvar o bloco.')}};
+ d.onclose=()=>d.remove();d.showModal();
+}
+async function guideClick(e){
+ const b=e.target.closest('[data-guide]');if(!b||!S.admin||!S.edit)return;const action=b.dataset.guide,L=[...(S.txt.autenticidade_editor_blocks||[])],i=Number(b.dataset.i);
+ if(action==='settings')return editGuideSettings();if(action==='add')return openGuideBlockEditor({},-1);if(action==='edit')return openGuideBlockEditor(L[i],i);
+ if(action==='move'){const j=i+Number(b.dataset.d);if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
+ if(action==='delete'){const old=L[i];if(!old||!confirm('Apagar este bloco?'))return;L.splice(i,1);try{await saveTxt({autenticidade_editor_blocks:L});S.txt.autenticidade_editor_blocks=L;if(old.imageKey){delete S.cache['guide:'+old.imageKey];await F.deleteDoc(F.doc(db,'imagens',old.imageKey))}cacheText();drawGuide();toast('Bloco apagado.')}catch(err){console.error(err);toast('Não foi possível apagar o bloco.')}return}
+ try{await saveTxt({autenticidade_editor_blocks:L});S.txt.autenticidade_editor_blocks=L;cacheText();drawGuide()}catch(err){console.error(err);toast('Não foi possível reorganizar os blocos.')}
+}
 function refreshAdmin(){
   const edit=$('#adminEdit');edit.hidden=!S.admin;edit.textContent=S.edit?'✓ Pronto':'✏️ Editar';edit.setAttribute('aria-pressed',String(S.edit));
-  updateWelcome();drawTexts();drawBlocks();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b);
+  updateWelcome();drawTexts();drawBlocks();drawGuide();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b);
 }
 function setEdit(on){S.edit=on;redraw();drawBoxes();refreshAdmin()}
 function textFormatMarkup(prefix='td',format={}){
@@ -1152,7 +1238,7 @@ const closeCommunity=()=>{communityMenu.hidden=true;communityToggle.setAttribute
 communityToggle.onclick=()=>{communityMenu.hidden=!communityMenu.hidden;communityToggle.setAttribute('aria-expanded',String(!communityMenu.hidden))};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.community'))closeCommunity()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCommunity()});
-views.forEach(setup);redraw();drawBoxes();account();updateWelcome();drawTexts();drawBlocks();
+views.forEach(setup);redraw();drawBoxes();account();updateWelcome();drawTexts();drawBlocks();drawGuide();
 const initialRoute=restoreRoute();
 history.replaceState({lixie:true,page:initialRoute.page,...(initialRoute.box?{box:initialRoute.box}:{})},'',location.href);
 
@@ -1167,7 +1253,7 @@ if(FIREBASE.apiKey){
   F.onSnapshot(F.collection(db,'coracoes'),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)});if(S.f.boxcards?.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards')},outage);F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{if(!s.metadata.fromCache)recovered();S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>{const saved=S.names[nk(c.code)]??c.o,fix=CARD_CHARACTER_NAMES[c.code];c.n=fix&&(/Peaks of Peril, S\.08, Ep\.23/i.test(saved)||/travel-map scene card 01/i.test(saved))?fix:saved});redraw()},outage);
-  F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks()},outage);
+  F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks();drawGuide()},outage);
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
     stopDivisionWatchers();pushEnabled=false;pushTokenId='';

@@ -735,6 +735,40 @@
     .division-roster ul { padding-left:20px; }
     .division-admin-controls { display:grid; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
     .division-admin-row { padding:7px 0; border-bottom:1px solid var(--line); font-size:12px; }
+    .guide-admin-bar { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+    .guide-hero { margin:0 0 16px; padding:clamp(20px,4vw,34px); border:1px solid var(--line); border-radius:18px; background:var(--accent-soft); }
+    .guide-hero h2 { margin:0 0 8px; font-size:clamp(23px,4vw,34px); letter-spacing:-.03em; }
+    .guide-hero p { margin:0; max-width:760px; line-height:1.65; }
+    .guide-grid { display:grid; grid-template-columns:repeat(var(--guide-columns,2),minmax(0,1fr)); gap:14px; align-items:start; }
+    .guide-block { min-width:0; padding:16px; border:1px solid var(--line); border-radius:15px; background:var(--surface); }
+    .guide-block h3 { margin:0 0 8px; line-height:1.35; }
+    .guide-block p { margin:0; line-height:1.7; white-space:pre-wrap; }
+    .guide-block img { display:block; width:100%; max-height:560px; object-fit:contain; border-radius:10px; background:var(--paper); }
+    .guide-block .guide-caption { margin-top:8px; color:var(--muted); font-size:12px; }
+    .guide-link-button { display:inline-flex; margin-top:10px; padding:9px 13px; border:1px solid currentColor; border-radius:9px; font-weight:700; text-decoration:none; }
+    .guide-block-tools { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+    .guide-block-tools .soft-button { width:auto; margin:0; padding:6px 9px; font-size:12px; }
+    .guide-rich-text { line-height:1.7; overflow-wrap:anywhere; }
+    .guide-rich-text p { margin:0 0 10px; line-height:inherit; }
+    .guide-rich-text ul,.guide-rich-text ol { margin:8px 0; padding-left:24px; }
+    .guide-rich-text blockquote { margin:10px 0; padding:8px 12px; border-left:3px solid var(--accent); background:var(--accent-soft); }
+    .guide-rich-text [style*="text-align:center"] { text-align:center; }
+    .guide-rich-text [style*="text-align:right"] { text-align:right; }
+    .guide-rich-text [style*="text-align:justify"] { text-align:justify; }
+    .guide-edit-dialog { width:min(760px,calc(100vw - 24px)); max-height:90vh; padding:0; border:0; border-radius:18px; background:transparent; color:var(--ink); }
+    .guide-edit-dialog::backdrop { background:#17203399; backdrop-filter:blur(2px); }
+    .guide-edit-dialog form { display:grid; gap:11px; max-height:90vh; overflow:auto; padding:22px; }
+    .guide-edit-dialog form > label { display:grid; gap:6px; color:var(--ink); font-size:13px; font-weight:700; }
+    .guide-settings-colors { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+    .guide-settings-colors label,.guide-rich-toolbar label { display:grid; gap:4px; font-size:12px; font-weight:700; }
+    .guide-settings-colors input[type=color],.guide-rich-toolbar input[type=color] { width:52px; height:34px; padding:2px; }
+    .guide-rich-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:7px; border:1px solid var(--line); border-radius:10px 10px 0 0; background:var(--accent-soft); }
+    .guide-rich-toolbar button { min-height:32px; padding:4px 8px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--ink); cursor:pointer; }
+    .guide-rich-toolbar button:hover { border-color:var(--accent); }
+    .guide-rich-editor { min-height:180px; max-height:44vh; overflow:auto; padding:12px; border:1px solid var(--line); border-top:0; border-radius:0 0 10px 10px; background:var(--surface); color:var(--ink); font-weight:400; line-height:1.6; outline:none; }
+    .guide-rich-editor:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent); }
+    .guide-empty { padding:22px; border:1px dashed var(--line); border-radius:14px; color:var(--muted); text-align:center; }
+    @media(max-width:620px) { .guide-grid { grid-template-columns:1fr!important; } .guide-block { grid-column:1!important; } }
     @media(max-width:620px) { .division-card { grid-template-columns:1fr; } .division-box-image,.division-box-image img { min-height:180px; max-height:240px; } .division-form-grid { grid-template-columns:1fr; } }
   </style>
 </head>
@@ -792,22 +826,7 @@
 
       <section class="page" id="divisoes"><div class="page-heading"><div><h2>Divisões de box</h2><p>Reserve pacotes de uma box importada em grupo.</p></div></div><div id="divisionsContent"></div></section>
 
-      <section class="page" id="autenticidade">
-        <div class="page-heading"><h2>Autenticidade</h2></div>
-        <div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Em breve</h3><p>O guia de autenticidade ainda está sendo preparado.</p></div></div>
-        <!-- Guia original guardado para quando for voltar:
-        <div class="page-heading"><div><h2>Autenticidade</h2><p>Um guia inicial para observar sinais de uma carta ou box suspeita.</p></div></div>
-        <div class="tutorial-grid">
-          <article class="guide-card"><span class="step">01 · Origem</span><h3>Confira o vendedor</h3><p>Veja avaliações, histórico, fotos próprias e se a pessoa aceita mostrar a embalagem e os detalhes da carta. Desconfie de urgência para pagar fora da plataforma.</p></article>
-          <article class="guide-card"><span class="step">02 · Box lacrada</span><h3>Observe a embalagem</h3><p>Compare impressão, cores, selos, textos e acabamento com fotos de uma caixa confirmada da mesma edição. Lacre torto, refeito ou com marcas pode merecer uma checagem extra.</p></article>
-          <article class="guide-card"><span class="step">03 · Carta</span><h3>Compare frente e verso</h3><p>Confira código, raridade, alinhamento, nitidez, cores, corte e textura. Use imagens de referência da mesma edição; diferenças de impressão também podem ocorrer entre lotes.</p></article>
-          <article class="guide-card"><span class="step">04 · Prova</span><h3>Peça fotos detalhadas</h3><p>Peça imagens nítidas em luz natural, dos cantos, bordas, verso e código. Para uma box, solicite fotos de vários lados e do lacre, com um papel mostrando a data.</p></article>
-          <article class="guide-card"><span class="step">05 · Preço</span><h3>Compare com o mercado</h3><p>Um preço muito abaixo dos anúncios comparáveis pode ser um alerta. Preço sozinho não prova falsificação: considere a edição, conservação, procedência e referências confiáveis.</p></article>
-          <article class="guide-card"><span class="step">06 · Dúvida</span><h3>Não conclua por um detalhe</h3><p>Reúna várias evidências e consulte colecionadores experientes. Se continuar em dúvida, não finalize a compra até obter uma verificação independente.</p></article>
-        </div>
-        <div class="notice">Este guia ajuda a identificar sinais de alerta, mas fotos e códigos não autenticam uma carta com certeza. A confirmação deve considerar a edição e uma comparação especializada.</div>
-      -->
-      </section>
+      <section class="page" id="autenticidade"><div class="page-heading"><h2>Guia de autenticidade</h2><p>Aprenda a observar cartas, pacotes e boxes.</p></div><div id="guideContent"></div></section>
 
       <section class="page" id="desejos"><div class="page-heading"><h2>Lista de Desejos</h2></div><div data-view="desejos"></div></section>
 
@@ -900,7 +919,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js?v=20261213-push"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-push-notifications-2"></script>
+  <script src="config.js?v=20261213-guide-push-3"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-guide-editor-1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
