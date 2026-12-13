@@ -2,6 +2,7 @@ rules_version = '2';
 service cloud.firestore {
  match /databases/{db}/documents {
   function logado() { return request.auth != null; }
+  function conta() { return logado() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
   function eu(u) { return logado() && request.auth.uid == u; }
   function admin() { return logado() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
   function banido() { return logado() && exists(/databases/$(db)/documents/banidos/$(request.auth.uid)); }
@@ -87,7 +88,7 @@ service cloud.firestore {
    allow delete: if eu(u) || admin();
   }
   match /divisoes/{d} {
-   allow read: if logado() && !banido();
+   allow read: if conta() && !banido();
    allow create: if admin() && request.resource.data.keys().hasOnly(['box','preco','total','reservados','organizador','telefone','cidade','estado','prazo','etapa','criado','criadoPor'])
     && request.resource.data.box is string && request.resource.data.preco is int && request.resource.data.preco > 0
     && request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 999
@@ -97,32 +98,32 @@ service cloud.firestore {
     && request.resource.data.estado is string && request.resource.data.estado.matches('^[A-Z]{2}$')
     && request.resource.data.prazo is timestamp
     && request.resource.data.etapa == 'aguardando' && request.resource.data.criadoPor == request.auth.uid;
-   allow update: if admin() || (logado() && !banido()
+   allow update: if admin() || (conta() && !banido()
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservados'])
     && request.resource.data.reservados is int && request.resource.data.reservados >= 0
     && request.resource.data.reservados <= resource.data.total
     && existsAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid))
     && getAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.qtd == request.resource.data.reservados - resource.data.reservados
     && getAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.status == 'aguardando_pagamento')
-    || (logado() && !banido() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservados'])
+    || (conta() && !banido() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservados'])
     && existsAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid))
     && getAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.status == 'expirada'
     && request.resource.data.reservados == resource.data.reservados - get(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.qtd);
    allow delete: if admin();
    match /reservas/{u} {
-    allow read: if logado() && !banido();
-    allow create: if eu(u) && !banido() && request.resource.data.keys().hasOnly(['uid','nome','qtd','status','criado','prazo'])
+    allow read: if conta() && !banido();
+    allow create: if eu(u) && conta() && !banido() && request.resource.data.keys().hasOnly(['uid','nome','qtd','status','criado','prazo'])
      && request.resource.data.uid == u && request.resource.data.nome == meuNome() && request.resource.data.qtd is int
      && request.resource.data.qtd > 0 && request.resource.data.qtd <= 99 && request.resource.data.status == 'aguardando_pagamento'
      && request.resource.data.criado == request.time
      && request.resource.data.prazo == getAfter(/databases/$(db)/documents/divisoes/$(d)).data.prazo
      && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.prazo > request.time
      && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.reservados <= getAfter(/databases/$(db)/documents/divisoes/$(d)).data.total;
-    allow update: if admin() || (eu(u) && !banido() && resource.data.status == 'aguardando_pagamento'
+    allow update: if admin() || (eu(u) && conta() && !banido() && resource.data.status == 'aguardando_pagamento'
      && resource.data.prazo < request.time && request.resource.data.status == 'expirada'
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
      && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.reservados == get(/databases/$(db)/documents/divisoes/$(d)).data.reservados - resource.data.qtd)
-     || (eu(u) && !banido() && resource.data.status in ['expirada','cancelada']
+     || (eu(u) && conta() && !banido() && resource.data.status in ['expirada','cancelada']
      && request.resource.data.keys().hasOnly(['uid','nome','qtd','status','criado','prazo'])
      && request.resource.data.uid == u && request.resource.data.nome == meuNome() && request.resource.data.qtd is int
      && request.resource.data.qtd > 0 && request.resource.data.qtd <= 99 && request.resource.data.status == 'aguardando_pagamento'
@@ -139,7 +140,7 @@ service cloud.firestore {
   function vaiCurtir(c) { return existsAfter(/databases/$(db)/documents/usuarios/$(request.auth.uid)/desejos/$(c)); }
 
   match /coracoes/{c} {
-   allow read: if true;
+   allow read: if admin();
    allow create: if logado() && request.resource.data.n == 1 && !curtiu(c) && vaiCurtir(c);
    allow update: if logado() && (
      (request.resource.data.n == resource.data.n + 1 && !curtiu(c) && vaiCurtir(c)) ||

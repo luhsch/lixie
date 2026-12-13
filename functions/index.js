@@ -15,24 +15,19 @@ const stageNames = {
   compradores: 'Enviado aos compradores'
 };
 
-async function sendToUsers(userIds, title, body, url = 'https://luhsch.github.io/lixie/#divisoes') {
-  const ids = [...new Set(userIds.filter(Boolean))];
-  const refs = [];
-  for (const uid of ids) {
-    const tokens = await db.collection('usuarios').doc(uid).collection('pushTokens').get();
-    tokens.docs.forEach(doc => refs.push({ ref: doc.ref, token: doc.data().token }));
-  }
-  const targets = [...new Map(refs.filter(x => typeof x.token === 'string' && x.token)
+async function sendToTokenDocs(tokenDocs, title, body, url, tag) {
+  const targets = [...new Map(tokenDocs.map(doc => ({ ref: doc.ref, token: doc.data().token }))
+    .filter(x => typeof x.token === 'string' && x.token)
     .map(x => [x.token, x])).values()];
   if (!targets.length) {
-    logger.warn('FCM notification skipped: no registered devices', { title, requestedUsers: ids.length });
+    logger.warn('FCM notification skipped: no registered devices', { title });
     return;
   }
   for (let i = 0; i < targets.length; i += 500) {
     const batch = targets.slice(i, i + 500);
     const result = await getMessaging().sendEachForMulticast({
       tokens: batch.map(x => x.token),
-      data: { title, body, url },
+      data: { title, body, url, tag },
       webpush: { headers: { Urgency: 'high', TTL: '86400' } }
     });
     const stale = [];
@@ -53,24 +48,36 @@ async function sendToUsers(userIds, title, body, url = 'https://luhsch.github.io
   }
 }
 
-async function allSubscribedUsers() {
-  const tokens = await db.collectionGroup('pushTokens').get();
-  return [...new Set(tokens.docs.map(doc => doc.ref.parent.parent?.id).filter(Boolean))];
+async function sendToUsers(userIds, title, body, url = 'https://luhsch.github.io/lixie/#divisoes', tag = 'lixie-' + Date.now()) {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  const tokenDocs = [];
+  for (const uid of ids) {
+    const snapshot = await db.collection('usuarios').doc(uid).collection('pushTokens').get();
+    tokenDocs.push(...snapshot.docs);
+  }
+  return sendToTokenDocs(tokenDocs, title, body, url, tag);
+}
+
+async function sendToAllDevices(title, body, url, tag) {
+  const snapshot = await db.collectionGroup('pushTokens').get();
+  return sendToTokenDocs(snapshot.docs, title, body, url, tag);
 }
 
 exports.notifyNewDivision = onDocumentCreated('divisoes/{divisionId}', async event => {
   const division = event.data?.data();
   if (!division) return;
-  await sendToUsers(await allSubscribedUsers(), 'Nova divisão de box',
-    (division.box || 'Uma box') + ' está disponível para divisão.');
+  await sendToAllDevices('✨ Nova divisão de box!',
+    (division.box || 'Uma box') + ' está disponível para divisão. Confira os pacotes e participe.',
+    'https://luhsch.github.io/lixie/#divisoes', 'divisao-' + event.params.divisionId);
 });
 
-exports.notifyNewSeller = onDocumentCreated('lojas/{sellerId}', async event => {
-  const seller = event.data?.data();
-  if (!seller?.ativo) return;
-  await sendToUsers(await allSubscribedUsers(), 'Novo vendedor na Loja',
-    (seller.nome || 'Um novo vendedor') + ' entrou na Loja Lixie.',
-    'https://luhsch.github.io/lixie/#loja');
+exports.notifyNewSeller = onDocumentWritten('lojas/{sellerId}', async event => {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const seller = event.data.after.exists ? event.data.after.data() : null;
+  if (!seller?.ativo || before?.ativo) return;
+  await sendToAllDevices('🛍️ Novo vendedor na Loja!',
+    (seller.nome || 'Um novo vendedor') + ' chegou à Loja Lixie. Veja as cartas disponíveis.',
+    'https://luhsch.github.io/lixie/#loja', 'vendedor-' + event.params.sellerId);
 });
 
 exports.notifyWishlistOffer = onDocumentWritten('lojas/{sellerId}/ofertas/{cardId}', async event => {
@@ -85,9 +92,9 @@ exports.notifyWishlistOffer = onDocumentWritten('lojas/{sellerId}/ofertas/{cardI
   const users = wishlist.docs.map(doc => doc.ref.parent.parent?.id).filter(Boolean)
     .filter(uid => uid !== event.params.sellerId);
   if (!users.length) return;
-  await sendToUsers(users, 'Uma carta da sua lista de desejos está à venda',
-    cardCode + ' apareceu na Loja com ' + (sellerSnap.data().nome || 'um vendedor') + '.',
-    'https://luhsch.github.io/lixie/#loja');
+  await sendToUsers(users, '💖 Carta da sua lista de desejos à venda!',
+    cardCode + ' apareceu na Loja com ' + (sellerSnap.data().nome || 'um vendedor') + '. Confira agora.',
+    'https://luhsch.github.io/lixie/#loja', 'desejo-' + event.params.sellerId + '-' + event.params.cardId);
 });
 
 exports.notifyDivisionStage = onDocumentUpdated('divisoes/{divisionId}', async event => {
@@ -104,5 +111,6 @@ exports.notifyDivisionStage = onDocumentUpdated('divisoes/{divisionId}', async e
 
   const boxName = after.box || 'Box';
   const state = stageNames[after.etapa] || after.etapa || 'Atualizada';
-  await sendToUsers(participants.docs.map(doc => doc.id), 'Atualização da sua divisão', boxName + ': ' + state);
+  await sendToUsers(participants.docs.map(doc => doc.id), '📦 Sua divisão foi atualizada', boxName + ': ' + state,
+    'https://luhsch.github.io/lixie/#divisoes', 'etapa-' + divisionId + '-' + after.etapa);
 });

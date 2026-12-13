@@ -46,7 +46,7 @@ const rarityLevel=r=>{const b=r.replace(/^[?◇※]/,''),i=RARITY_ORDER.indexOf(
 const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');let m=/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(s);if(m)return Number(m[1])/Number(m[2]);m=/^(\d+(?:\.\d+)?)\s+(?:por|per)\s+(?:pacote|pack|box)/.exec(s);return m?Number(m[1]):null};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
-const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
+const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},heartCountsLoaded:false,prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
 const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth,firebaseApp,pushApi,pushMessaging,pushMessageAttached=false,pushEnabled=false,pushTokenId='';
@@ -83,7 +83,7 @@ function setup(v){
     draw(v)};
   el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
   el.querySelector('.order').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;
-    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date','qty']:v=='boxcards'?['rar','price','date','hearts']:['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
+    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date','qty']:v=='boxcards'?(S.admin?['rar','price','date','hearts']:['rar','price','date']):['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
     else f.dir=f.dir=='asc'?'desc':'asc';
     f.n=60;draw(v)};
 }
@@ -113,7 +113,7 @@ function draw(v){
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(boxDisplayName(x))}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
-    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}<br><small>♥ ${S.hearts[id(c.code)]||0}</small></p>`}</div></article>`}).join('');
+    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}${S.admin?`<br><small>♥ ${S.heartCountsLoaded?(S.hearts[id(c.code)]||0):'…'}</small>`:''}</p>`}</div></article>`}).join('');
   {const shown=Math.min(f.n,L.length),rest=L.length-shown,pg=el.querySelector('.pagination');
     pg.hidden=!L.length;
     const btn=pg.querySelector('button');btn.hidden=rest<=0;btn.textContent=`Carregar mais (faltam ${rest} ${rest==1?'carta':'cartas'})`;
@@ -138,6 +138,16 @@ function setHeartCount(code,count){
   document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
     const label=card.querySelector('.card-price small');if(label)label.textContent=`♥ ${count||0}`;
   });
+}
+async function loadHeartCounts(){
+  if(!S.admin||!db)return;
+  S.hearts={};S.heartCountsLoaded=false;
+  try{
+    const snap=await F.getDocs(F.query(F.collection(db,'coracoes'),F.where('n','>',0)));
+    if(!S.admin)return;
+    snap.docs.forEach(d=>S.hearts[fx(d.id)]=Number(d.data().n)||0);
+    S.heartCountsLoaded=true;redraw();
+  }catch(err){console.warn('Não foi possível carregar a contagem de corações.',err)}
 }
 function setCardPrice(code,value){
   document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
@@ -265,7 +275,9 @@ document.addEventListener('click',async e=>{
     if(!S.user)return toast('Ainda conectando…');
     if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
-      on?S.wish.add(code):S.wish.delete(code);setHeartUI(code,on);b.disabled=false;if(S.f.boxcards.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards');return}
+      on?S.wish.add(code):S.wish.delete(code);
+      if(S.admin&&S.heartCountsLoaded){S.hearts[k]=Math.max(0,(S.hearts[k]||0)+(on?1:-1));setHeartCount(code,S.hearts[k])}
+      setHeartUI(code,on);b.disabled=false;if(S.f.boxcards.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards');return}
     const before=S.own[code]||0,q=Math.max(0,before+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];
     const statusFits=n=>{const filter=S.f.checklist.st;return !filter||(filter=='miss'?!n:filter=='has'?n>0:n>1)};
     if(S.f.checklist.by=='qty'||S.f.checklist.st&&statusFits(before)!==statusFits(q))draw('checklist');else setOwnedUI(code,q);
@@ -342,7 +354,7 @@ async function registerPushNotifications(button,askPermission=true){
   const tokenId=token.replace(/[/.]/g,'_');pushTokenId=tokenId;
   await F.setDoc(F.doc(db,'usuarios',S.user.uid,'pushTokens',tokenId),{token,atualizado:F.serverTimestamp(),navegador:navigator.userAgent.slice(0,180)});
   localStorage.setItem(pushOptOutKey(S.user.uid),'0');localStorage.setItem(pushTokenKey(S.user.uid),tokenId);pushEnabled=true;
-  if(!pushMessageAttached){pushApi.onMessage(pushMessaging,payload=>{const d=payload.data||{};navigator.serviceWorker.ready.then(r=>r.showNotification(d.title||'Atualização da divisão',{body:d.body||'A situação da box foi atualizada.',icon:'assets/lixie-app-192.png',data:{url:'#divisoes'}}))});pushMessageAttached=true}
+  if(!pushMessageAttached){pushApi.onMessage(pushMessaging,payload=>{const d=payload.data||{};navigator.serviceWorker.ready.then(r=>r.showNotification(d.title||'✨ Uma novidade na Lixie',{body:d.body||'Confira as novidades da comunidade.',icon:new URL('assets/lixie-app-192.png',document.baseURI).href,badge:new URL('assets/lixie-app-192.png',document.baseURI).href,color:'#d94b9a',tag:d.tag||'lixie-aviso',renotify:true,vibrate:[80,40,80],actions:[{action:'open',title:'Ver agora'},{action:'dismiss',title:'Depois'}],data:{url:d.url||new URL('./#divisoes',document.baseURI).href}}))});pushMessageAttached=true}
   if(button)button.textContent='Notificações ativadas neste dispositivo';
   toast('Notificações ativadas neste dispositivo.');
  }catch(err){console.error('Falha ao ativar push:',err);toast(pushErrorMessage(err))}
@@ -942,19 +954,21 @@ function openGuideBlockEditor(block={},index=-1){
  if(!S.admin||!db)return;const d=document.createElement('dialog');d.className='guide-edit-dialog';
  const selected=block.type||'texto',options=Object.entries(GUIDE_TYPES).map(([k,v])=>'<option value="'+k+'"'+(selected===k?' selected':'')+'>'+v+'</option>').join('');
  const sizes=[['1','10 px'],['2','12 px'],['3','14 px'],['4','16 px'],['5','20 px'],['6','26 px'],['7','32 px']];
- d.innerHTML='<form method="dialog" class="account-card"><h3>'+(index<0?'Adicionar bloco':'Editar bloco')+'</h3><label>Tipo<select id="gType" class="control">'+options+'</select></label><label>Título<input id="gBlockTitle" class="control" maxlength="120" value="'+esc(block.title||'')+'"></label><label>Texto<div class="guide-rich-toolbar"><button type="button" data-cmd="bold" title="Negrito"><b>N</b></button><button type="button" data-cmd="italic" title="Itálico"><i>I</i></button><button type="button" data-cmd="underline" title="Sublinhado"><u>S</u></button><button type="button" data-cmd="strikeThrough" title="Tachado"><s>T</s></button><button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">• Lista</button><button type="button" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button><button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda">⇤</button><button type="button" data-cmd="justifyCenter" title="Centralizar">↔</button><button type="button" data-cmd="justifyRight" title="Alinhar à direita">⇥</button><button type="button" data-cmd="removeFormat" title="Limpar formatação">Limpar</button><label>Cor<input id="gInlineColor" type="color" value="#26364a"></label><label>Tamanho<select id="gFontSize">'+sizes.map(x=>'<option value="'+x[0]+'"'+(x[0]==='3'?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div id="gHTML" class="guide-rich-editor" contenteditable="true" role="textbox" aria-multiline="true">'+guideMarkup(block.html,block.body||'')+'</div></label><label>Link<input id="gURL" class="control" type="url" maxlength="500" value="'+esc(block.url||'')+'" placeholder="https://..."></label><label>Texto do botão<input id="gLabel" class="control" maxlength="60" value="'+esc(block.label||'Abrir link')+'"></label><label>Imagem<input id="gImage" class="control" type="file" accept="image/*"><small class="muted">'+(block.imageKey?'Já há uma imagem salva; escolha outra para substituí-la.':'')+'</small></label><label>Descrição da imagem<input id="gAlt" class="control" maxlength="180" value="'+esc(block.alt||'')+'"></label><label>Legenda da imagem<input id="gCaption" class="control" maxlength="180" value="'+esc(block.caption||'')+'"></label><div class="guide-settings-colors"><label>Cor do bloco<input id="gBlockColor" type="color" value="'+(safeHex(block.textColor)||'#26364a')+'"></label><label>Fundo<input id="gBlockBG" type="color" value="'+(safeHex(block.backgroundColor)||'#ffffff')+'"></label><label>Colunas ocupadas<select id="gSpan" class="control">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(Number(block.span||1)===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div><p class="muted">Selecione uma palavra ou frase e aplique estilo, alinhamento, cor ou tamanho.</p><p><button class="primary-button" type="button" data-save>Salvar bloco</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></form>';
+ d.innerHTML='<form method="dialog" class="account-card"><h3>'+(index<0?'Adicionar bloco':'Editar bloco')+'</h3><label>Tipo<select id="gType" class="control">'+options+'</select></label><label>Título<input id="gBlockTitle" class="control" maxlength="120" value="'+esc(block.title||'')+'"></label><div class="guide-rich-field"><span class="guide-rich-field-label">Texto</span><div class="guide-rich-toolbar"><button type="button" data-cmd="bold" title="Negrito"><b>N</b></button><button type="button" data-cmd="italic" title="Itálico"><i>I</i></button><button type="button" data-cmd="underline" title="Sublinhado"><u>S</u></button><button type="button" data-cmd="strikeThrough" title="Tachado"><s>T</s></button><button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">• Lista</button><button type="button" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button><button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda">⇤</button><button type="button" data-cmd="justifyCenter" title="Centralizar">↔</button><button type="button" data-cmd="justifyRight" title="Alinhar à direita">⇥</button><button type="button" data-cmd="removeFormat" title="Limpar formatação">Limpar</button><label>Cor<input id="gInlineColor" type="color" value="#26364a"></label><label>Tamanho<select id="gFontSize">'+sizes.map(x=>'<option value="'+x[0]+'"'+(x[0]==='3'?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div id="gHTML" class="guide-rich-editor" contenteditable="true" role="textbox" aria-multiline="true">'+guideMarkup(block.html,block.body||'')+'</div></div><label>Link<input id="gURL" class="control" type="url" maxlength="500" value="'+esc(block.url||'')+'" placeholder="https://..."></label><label>Texto do botão<input id="gLabel" class="control" maxlength="60" value="'+esc(block.label||'Abrir link')+'"></label><label>Imagem<input id="gImage" class="control" type="file" accept="image/*"><small class="muted">'+(block.imageKey?'Já há uma imagem salva; escolha outra para substituí-la.':'')+'</small></label><label>Descrição da imagem<input id="gAlt" class="control" maxlength="180" value="'+esc(block.alt||'')+'"></label><label>Legenda da imagem<input id="gCaption" class="control" maxlength="180" value="'+esc(block.caption||'')+'"></label><div class="guide-settings-colors"><label>Cor do bloco<input id="gBlockColor" type="color" value="'+(safeHex(block.textColor)||'#26364a')+'"></label><label>Fundo<input id="gBlockBG" type="color" value="'+(safeHex(block.backgroundColor)||'#ffffff')+'"></label><label>Colunas ocupadas<select id="gSpan" class="control">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(Number(block.span||1)===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div><p class="muted">Selecione uma palavra ou frase e aplique estilo, alinhamento, cor ou tamanho.</p><p><button class="primary-button" type="button" data-save>Salvar bloco</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></form>';
  document.body.append(d);const editor=d.querySelector('#gHTML');let savedRange=null;
  const rememberSelection=()=>{const sel=getSelection();if(sel&&sel.rangeCount&&editor.contains(sel.anchorNode))savedRange=sel.getRangeAt(0).cloneRange()};
  const restoreSelection=()=>{editor.focus();if(savedRange){const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange)}};
- editor.addEventListener('mouseup',rememberSelection);editor.addEventListener('keyup',rememberSelection);editor.addEventListener('input',rememberSelection);
- d.querySelectorAll('[data-cmd]').forEach(btn=>btn.onmousedown=e=>{e.preventDefault();rememberSelection();restoreSelection();document.execCommand(btn.dataset.cmd,false,null);rememberSelection()});
- const colorInput=d.querySelector('#gInlineColor');colorInput.onmousedown=rememberSelection;colorInput.oninput=e=>{restoreSelection();document.execCommand('foreColor',false,e.target.value);rememberSelection()};
- const sizeSelect=d.querySelector('#gFontSize');sizeSelect.onmousedown=rememberSelection;sizeSelect.onchange=e=>{restoreSelection();document.execCommand('fontSize',false,e.target.value);rememberSelection()};
+ const syncToolbarState=()=>d.querySelectorAll('[data-cmd]').forEach(btn=>{const active=btn.dataset.cmd!=='removeFormat'&&document.queryCommandState(btn.dataset.cmd);btn.classList.toggle('active',active);if(btn.dataset.cmd!=='removeFormat')btn.setAttribute('aria-pressed',String(active))});
+ const onSelectionChange=()=>{const sel=getSelection();if(sel&&sel.anchorNode&&editor.contains(sel.anchorNode)){rememberSelection();syncToolbarState()}};
+ editor.addEventListener('mouseup',syncToolbarState);editor.addEventListener('keyup',syncToolbarState);editor.addEventListener('input',syncToolbarState);document.addEventListener('selectionchange',onSelectionChange);
+ d.querySelectorAll('[data-cmd]').forEach(btn=>{if(btn.dataset.cmd!=='removeFormat')btn.setAttribute('aria-pressed','false');btn.onmousedown=e=>{e.preventDefault();rememberSelection();restoreSelection();document.execCommand(btn.dataset.cmd,false,null);rememberSelection();syncToolbarState()}});
+ const colorInput=d.querySelector('#gInlineColor');colorInput.onmousedown=rememberSelection;colorInput.oninput=e=>{restoreSelection();document.execCommand('foreColor',false,e.target.value);rememberSelection();syncToolbarState()};
+ const sizeSelect=d.querySelector('#gFontSize');sizeSelect.onmousedown=rememberSelection;sizeSelect.onchange=e=>{restoreSelection();document.execCommand('fontSize',false,e.target.value);rememberSelection();syncToolbarState()};
  d.querySelector('[data-cancel]').onclick=()=>d.close();
  d.querySelector('[data-save]').onclick=async()=>{const type=$('#gType').value,title=$('#gBlockTitle').value.trim(),html=sanitizeGuideHTML(editor.innerHTML),url=$('#gURL').value.trim(),file=$('#gImage').files[0];if(type==='link'&&!validGuideLink(url))return toast('O link precisa começar com http:// ou https://');if(type==='imagem'&&!file&&!block.imageKey)return toast('Escolha uma imagem para este bloco.');if(!title&&!html&&type!=='imagem'&&type!=='link')return toast('Adicione um título ou texto ao bloco.');
   const btn=d.querySelector('[data-save]');btn.disabled=true;
   try{let imageKey=block.imageKey||'';if(file)imageKey=await saveGuideImage(file);const next={type,title,html,url,label:$('#gLabel').value.trim(),alt:$('#gAlt').value.trim(),caption:$('#gCaption').value.trim(),textColor:$('#gBlockColor').value,backgroundColor:$('#gBlockBG').value,span:Number($('#gSpan').value)};if(imageKey)next.imageKey=imageKey;const L=[...(S.txt.autenticidade_editor_blocks||[])];if(index<0)L.push(next);else L[index]=next;await saveTxt({autenticidade_editor_blocks:L});S.txt.autenticidade_editor_blocks=L;cacheText();if(file&&block.imageKey&&block.imageKey!==imageKey)await F.deleteDoc(F.doc(db,'imagens',block.imageKey));d.close();drawGuide();toast('Bloco salvo.')}catch(err){console.error(err);btn.disabled=false;toast(err.message||'Não foi possível salvar o bloco.')}};
- d.onclose=()=>d.remove();d.showModal();
+ d.onclose=()=>{document.removeEventListener('selectionchange',onSelectionChange);d.remove()};d.showModal();
 }
 async function guideClick(e){
  const b=e.target.closest('[data-guide]');if(!b||!S.admin||!S.edit)return;const action=b.dataset.guide,L=[...(S.txt.autenticidade_editor_blocks||[])],i=Number(b.dataset.i);
@@ -1250,14 +1264,15 @@ if(FIREBASE.apiKey){
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;firebaseApp=app.initializeApp(FIREBASE);db=F.getFirestore(firebaseApp);auth=A.getAuth(firebaseApp);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>fn(d.id,d.data()));redraw()},outage);
-  F.onSnapshot(F.collection(db,'coracoes'),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>{const k=fx(d.id),card=all.find(c=>id(c.code)===k);S.hearts[k]=d.data().n;if(card)setHeartCount(card.code,d.data().n)});if(S.f.boxcards?.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards')},outage);F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
-  S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();sellers();
+  F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
+  S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{if(!s.metadata.fromCache)recovered();S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>{const saved=S.names[nk(c.code)]??c.o,fix=CARD_CHARACTER_NAMES[c.code];c.n=fix&&(/Peaks of Peril, S\.08, Ep\.23/i.test(saved)||/travel-map scene card 01/i.test(saved))?fix:saved});redraw()},outage);
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks();drawGuide()},outage);
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
     stopDivisionWatchers();pushEnabled=false;pushTokenId='';
-    S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();
+    S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();S.hearts={};S.heartCountsLoaded=false;
+    if(S.f.boxcards?.by==='hearts')S.f.boxcards.by='rar';
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
     {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
       if(!anon&&(await F.getDoc(F.doc(db,'banidos',x.uid))).exists()){toast('Esta conta está bloqueada.');return A.signOut(auth)}
@@ -1266,7 +1281,11 @@ if(FIREBASE.apiKey){
         S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
       S.own=Object.fromEntries(Object.entries((await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{}).map(([c,n])=>[fx(c),n]));
       (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(fx(d.data().code)))}
-    account();redraw();drawBoxes();refreshAdmin();qa();drawStore();if(!S.user?.anon){showShopNotices(S.user?.uid);restorePushSubscription()}
+    account();redraw();drawBoxes();refreshAdmin();
+    if(S.admin)loadHeartCounts();
+    if(document.querySelector('#perguntas.active'))qa();
+    if(document.querySelector('#loja.active'))drawStore();
+    if(!S.user?.anon){showShopNotices(S.user?.uid);restorePushSubscription()}
   },outage);
   }catch(err){console.error(err);outage()}
 }

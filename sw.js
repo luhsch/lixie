@@ -1,15 +1,21 @@
-const CACHE_NAME='lixie-pwa-v36';
+const CACHE_NAME='lixie-pwa-v40';
 const BASE=self.registration.scope;
 const OFFLINE=new URL('./offline.html',BASE).href;
 try{
-  importScripts('./config.js?v=20261213-notify-dark-1','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+  importScripts('./config.js?v=20261213-notify-polish-2','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
   firebase.initializeApp(self.LIXIE_FIREBASE_CONFIG);
   firebase.messaging().onBackgroundMessage(payload=>{
     const data=payload.data||{};
     self.registration.showNotification(data.title||'Atualização da divisão',{
-      body:data.body||'A situação da box foi atualizada.',
+      body:data.body||'Confira as novidades da comunidade.',
       icon:new URL('./assets/lixie-app-192.png',BASE).href,
       badge:new URL('./assets/lixie-app-192.png',BASE).href,
+      color:'#d94b9a',
+      tag:data.tag||'lixie-aviso',
+      renotify:true,
+      timestamp:Date.now(),
+      vibrate:[80,40,80],
+      actions:[{action:'open',title:'Ver agora'},{action:'dismiss',title:'Depois'}],
       data:{url:data.url||new URL('./#divisoes',BASE).href}
     });
   });
@@ -35,6 +41,7 @@ self.addEventListener('activate',event=>{
 
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
+  if(event.action==='dismiss')return;
   const target=event.notification.data?.url||new URL('./#divisoes',BASE).href;
   event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(clients=>{
     const open=clients.find(client=>new URL(client.url).origin===self.location.origin);
