@@ -882,7 +882,7 @@
   <script>
     (()=>{
       const root=document.documentElement,button=document.getElementById('themeToggle'),meta=document.querySelector('meta[name="theme-color"]');
-      const update=()=>{const dark=root.dataset.theme==='dark';button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo escuro');button.querySelector('.theme-icon').textContent=dark?'☀':'☾';button.querySelector('.theme-label').textContent=dark?'Modo claro':'Modo escuro';meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()|| (dark?'#101b27':'#f3faff')};
+      const update=()=>{const dark=root.dataset.theme==='dark';button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo escuro');button.querySelector('.theme-icon').textContent=dark?'☀':'☾';button.querySelector('.theme-label').textContent=dark?'Modo claro':'Modo escuro';meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()|| (dark?'#101b27':'#f3faff');root.dispatchEvent(new Event('lixie:themechange'))};
       update();button.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('lixie-theme',dark?'dark':'light')}catch{}update()});
     })();
   </script>
@@ -908,6 +908,7 @@
         const mobileVariants={baby:[...(set.left?.baby||[]),...(set.right?.baby||[])],fun:[...(set.left?.fun||[]),...(set.right?.fun||[])]};mobileCharacter.src=chooseSide(baseRight,mobileVariants);mobileCharacter.style.left='auto';mobileCharacter.style.right='0';mobileCharacter.style.objectPosition='right top';
         toggle.setAttribute('aria-label',`Tema atual: ${option.title}. Abrir seletor de tema`);options.forEach(x=>x.setAttribute('aria-pressed',String(x===option)));meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()||'#f3faff';
         try{localStorage.setItem('lixie-palette',option.dataset.palette)}catch{}
+        root.dispatchEvent(new Event('lixie:themechange'));
       };
       select(root.dataset.palette||'trixie');
       toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden))});
@@ -916,7 +917,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js?v=20261213-theme-cleanup-1"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261213-theme-cleanup-1"></script>
+  <script src="config.js?v=20261213-theme-cleanup-1"></script><script src="catalog.js?v=20261210-pony-life-diamond"></script><script src="boxes.js"></script><script type="module" src="app.js?v=20261215-theme-pull-ui-1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
