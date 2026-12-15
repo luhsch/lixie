@@ -255,7 +255,7 @@ document.addEventListener('click',async e=>{
   if(act=='export'){return exportar()}
   if(['txtedit','blocoadd','blocoedit','blocodel','blocomove'].includes(act))return textAct(b,act);
   if(act=='boxedit')return editBox(S.f.boxcards.box);
-  if(['boxfield','boxnota','boxdate','pullset','pulldel','pulladd','lblboxes'].includes(act))return boxAct(b,act);
+  if(['boxfield','boxnota','boxdate','pullmode','pullset','pulldel','pulladd','lblboxes'].includes(act))return boxAct(b,act);
   if(['grupoedit','rodapeedit','tabsedit'].includes(act))return miscAct(b,act);
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
