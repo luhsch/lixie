@@ -46,8 +46,10 @@ const rarityLevel=r=>{const b=r.replace(/^[?◇※]/,''),i=RARITY_ORDER.indexOf(
 const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');let m=/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(s);if(m)return Number(m[1])/Number(m[2]);m=/^(\d+(?:\.\d+)?)\s+(?:por|per)\s+(?:pacote|pack|box)/.exec(s);return m?Number(m[1]):null};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
-const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},heartCountsLoaded:false,prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
+const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),wishKnown:new Set(),wishLoaded:false,wishLoadPromise:null,own:{},hearts:{},heartCountsLoaded:new Set(),prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
 const PRICE_CACHE_TTL=5*60*1000,priceCacheAt=new Map(),pricePending=new Set();
+const heartCacheAt=new Map(),heartPending=new Set();
+const wishCacheAt=new Map(),wishPending=new Set();
 const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null,profileOffers:{},profileOfferTimes:{},offerPending:new Map()};
 let shopDirectorySearchTimer;
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
@@ -56,6 +58,24 @@ const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;ver
 const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
 
 const price=c=>S.prices[id(c.code)]?.p??null; /* sem preço até o admin definir */
+async function loadWishCards(codes){
+  if(!db||!S.user||S.wishLoaded)return;
+  const uid=S.user.uid,now=Date.now(),items=[...new Map([...codes].map(code=>[id(code),fx(code)])).entries()],keys=items.map(([key])=>key).filter(key=>!wishPending.has(key)&&now-(wishCacheAt.get(key)||0)>=PRICE_CACHE_TTL);
+  if(!keys.length)return;
+  keys.forEach(key=>wishPending.add(key));const chunks=[];for(let i=0;i<keys.length;i+=30)chunks.push(keys.slice(i,i+30));let failed=false;
+  try{
+    for(let i=0;i<chunks.length;i+=5){const group=chunks.slice(i,i+5),results=await Promise.all(group.map(async chunk=>({chunk,snap:await F.getDocs(F.query(F.collection(db,'usuarios',uid,'desejos'),F.where(F.documentId(),'in',chunk)))})));
+      for(const {chunk,snap} of results){const found=new Set();snap.docs.forEach(doc=>{const code=fx(doc.data()?.code||doc.id);S.wish.add(code);S.wishKnown.add(doc.id);found.add(doc.id)});chunk.forEach(key=>{if(!found.has(key)){const code=items.find(([k])=>k===key)?.[1];if(code)S.wish.delete(code);S.wishKnown.add(key)}wishCacheAt.set(key,Date.now())})}}
+  }catch(err){failed=true;keys.forEach(key=>wishCacheAt.delete(key));console.warn('Não foi possível carregar os favoritos dos cartões visíveis.',err)}
+  finally{keys.forEach(key=>wishPending.delete(key))}
+  if(!failed&&S.user?.uid===uid)redraw();
+}
+async function loadFullWishlist(){
+  if(!db||!S.user||S.wishLoaded)return;
+  if(S.wishLoadPromise)return S.wishLoadPromise;
+  const uid=S.user.uid;S.wishLoadPromise=(async()=>{try{const snap=await F.getDocs(F.collection(db,'usuarios',uid,'desejos'));if(S.user?.uid!==uid)return;S.wish=new Set(snap.docs.map(d=>fx(d.data()?.code||d.id)));snap.docs.forEach(d=>S.wishKnown.add(d.id));S.wishLoaded=true}catch(err){console.warn('Não foi possível carregar a lista de desejos.',err);toast('Não foi possível carregar a lista de desejos.')}finally{S.wishLoadPromise=null}})();
+  return S.wishLoadPromise;
+}
 async function loadCardPrices(codes,refresh=true){
   if(!db)return;
   const now=Date.now(),keys=[...new Set([...codes].map(code=>id(code)))].filter(key=>!pricePending.has(key)&&now-(priceCacheAt.get(key)||0)>=PRICE_CACHE_TTL);
@@ -114,6 +134,7 @@ function draw(v){
   grid.querySelectorAll('.card-item').forEach(card=>io.unobserve(card));
   el.querySelector('.tools').innerHTML=S.admin&&S.edit&&v!='desejos'?`<label class="soft-button">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${v!='checklist'?'<button class="soft-button" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
   if(v!='precos'&&v!='boxcards'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
+  if(v==='desejos'&&el.closest('.page')?.classList.contains('active')&&S.user&&!S.wishLoaded){grid.innerHTML='<p class="muted">Carregando lista de desejos…</p>';el.querySelector('.pagination').hidden=true;void loadFullWishlist().then(()=>{if(el.closest('.page')?.classList.contains('active')&&S.wishLoaded)draw('desejos')});return}
   const terms=norm(f.q).split(' ').filter(Boolean);
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
     return (v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
@@ -134,7 +155,7 @@ function draw(v){
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(boxDisplayName(x))}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
-    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}${S.admin?`<br><small>♥ ${S.heartCountsLoaded?(S.hearts[id(c.code)]||0):'…'}</small>`:''}</p>`}</div></article>`}).join('');
+    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}${S.admin?`<br><small>♥ ${S.heartCountsLoaded.has(id(c.code))?(S.hearts[id(c.code)]||0):'…'}</small>`:''}</p>`}</div></article>`}).join('');
   {const shown=Math.min(f.n,L.length),rest=L.length-shown,pg=el.querySelector('.pagination');
     pg.hidden=!L.length;
     const btn=pg.querySelector('button');btn.hidden=rest<=0;btn.textContent=`Carregar mais (faltam ${rest} ${rest==1?'carta':'cartas'})`;
@@ -144,7 +165,10 @@ function draw(v){
     if(image?.complete&&image.naturalWidth)card.querySelector('.card-image').append(image);
     else if(!image)io.observe(card);
   });
-  if(v!=='checklist'&&el.closest('.page')?.classList.contains('active'))void loadCardPrices(f.by==='price'?L.map(c=>c.code):L.slice(0,f.n).map(c=>c.code));
+  if(v!=='checklist'&&el.closest('.page')?.classList.contains('active')){
+    const requested=f.by==='price'?L.map(c=>c.code):L.slice(0,f.n).map(c=>c.code);
+    void loadCardPrices(requested);if(S.admin)void loadHeartCounts(f.by==='hearts'?L.map(c=>c.code):requested);if(S.user)void loadWishCards(L.slice(0,f.n).map(c=>c.code));
+  }
 }
 const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
 function setHeartUI(code,on){
@@ -161,15 +185,17 @@ function setHeartCount(code,count){
     const label=card.querySelector('.card-price small');if(label)label.textContent=`♥ ${count||0}`;
   });
 }
-async function loadHeartCounts(){
+async function loadHeartCounts(codes){
   if(!S.admin||!db)return;
-  S.hearts={};S.heartCountsLoaded=false;
+  const now=Date.now(),keys=[...new Set([...codes].map(code=>id(code)))].filter(key=>!heartPending.has(key)&&now-(heartCacheAt.get(key)||0)>=PRICE_CACHE_TTL);
+  if(!keys.length)return;
+  keys.forEach(key=>heartPending.add(key));const chunks=[];for(let i=0;i<keys.length;i+=30)chunks.push(keys.slice(i,i+30));let failed=false;
   try{
-    const snap=await F.getDocs(F.query(F.collection(db,'coracoes'),F.where('n','>',0)));
-    if(!S.admin)return;
-    snap.docs.forEach(d=>S.hearts[fx(d.id)]=Number(d.data().n)||0);
-    S.heartCountsLoaded=true;redraw();
-  }catch(err){console.warn('Não foi possível carregar a contagem de corações.',err)}
+    for(let i=0;i<chunks.length;i+=5){const group=chunks.slice(i,i+5),results=await Promise.all(group.map(async chunk=>({chunk,snap:await F.getDocs(F.query(F.collection(db,'coracoes'),F.where(F.documentId(),'in',chunk)))})));
+      for(const {chunk,snap} of results){const found=new Set();snap.docs.forEach(doc=>{S.hearts[fx(doc.id)]=Number(doc.data().n)||0;found.add(doc.id)});chunk.forEach(key=>{if(!found.has(key))S.hearts[key]=0;S.heartCountsLoaded.add(key);heartCacheAt.set(key,Date.now())})}}
+  }catch(err){failed=true;keys.forEach(key=>heartCacheAt.delete(key));console.warn('Não foi possível carregar os corações dos cartões visíveis.',err)}
+  finally{keys.forEach(key=>heartPending.delete(key))}
+  if(!failed)redraw();
 }
 function setCardPrice(code,value){
   document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
@@ -198,7 +224,7 @@ const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)
   const im=new Image();S.imageEls[imageKey]=im;
   im.onload=()=>attach(im);im.onerror=()=>{if(S.imageEls[imageKey]===im)delete S.imageEls[imageKey]};
   try{const fk=fotoKey(k);if(S.fotos[fk]&&!S.cache[k])S.cache[k]=(await F.getDoc(F.doc(db,'imagens',fk))).data()?.img}catch{}
-  im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'400px'});
+  im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'100px'});
 async function shrink(file){const im=await createImageBitmap(file),c=document.createElement('canvas');c.width=Math.min(420,im.width);c.height=Math.round(im.height*c.width/im.width);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
 async function upload(files,forced){
@@ -295,10 +321,10 @@ document.addEventListener('click',async e=>{
       else{await F.setDoc(ref,{[nk(code)]:x},{merge:true});S.names[nk(code)]=x;c.n=x}
       redraw();return}
     if(!S.user)return toast('Ainda conectando…');
-    if(act=='heart'){b.disabled=true;const on=!S.wish.has(code),w=F.writeBatch(db),ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);
+    if(act=='heart'){b.disabled=true;const ref=F.doc(db,'usuarios',S.user.uid,'desejos',k);if(!S.wishLoaded&&!S.wishKnown.has(k)){const current=await F.getDoc(ref);current.exists()?S.wish.add(code):S.wish.delete(code);S.wishKnown.add(k);wishCacheAt.set(k,Date.now())}const on=!S.wish.has(code),w=F.writeBatch(db);
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
-      on?S.wish.add(code):S.wish.delete(code);
-      if(S.admin&&S.heartCountsLoaded){S.hearts[k]=Math.max(0,(S.hearts[k]||0)+(on?1:-1));setHeartCount(code,S.hearts[k])}
+      on?S.wish.add(code):S.wish.delete(code);S.wishKnown.add(k);wishCacheAt.set(k,Date.now());
+      if(S.admin&&S.heartCountsLoaded.has(k)){S.hearts[k]=Math.max(0,(S.hearts[k]||0)+(on?1:-1));setHeartCount(code,S.hearts[k])}
       setHeartUI(code,on);b.disabled=false;if(S.f.boxcards.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards');return}
     const before=S.own[code]||0,q=Math.max(0,before+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];
     const statusFits=n=>{const filter=S.f.checklist.st;return !filter||(filter=='miss'?!n:filter=='has'?n>0:n>1)};
@@ -315,7 +341,7 @@ const boxCount={};all.forEach(c=>c.boxes.forEach(b=>boxCount[b]=(boxCount[b]||0)
 const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;logoIO.unobserve(e.target);
   const k=e.target.dataset.logo;
   try{if(S.fotos[k]&&!S.cache[k]&&db)S.cache[k]=(await F.getDoc(F.doc(db,'imagens',k))).data()?.img}catch{}
-  const im=new Image();im.alt='';im.onload=()=>e.target.append(im);im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'300px'});
+  const im=new Image();im.alt='';im.onload=()=>e.target.append(im);im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'100px'});
 function drawBoxes(){
   const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit;
   const tools=S.admin?`<div class="chips tools"><label class="soft-button">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
@@ -360,7 +386,7 @@ function refreshAccountBoxProgress(){const el=$('#accountBoxProgress');if(el)el.
 function account(first=false){
   const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';$('#divisoesTab').hidden=!logged;
   if(!db){el.innerHTML='<p role="status" aria-live="polite">Carregando, aguarde…</p>';return}
-  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin)users();return}
+  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin&&$('#conta').classList.contains('active'))users();return}
   el.innerHTML=`<form class="account-card account-login-form"><p>A conta é opcional.</p><div class="account-login-fields"><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}</div>
   <div class="account-login-actions"><button class="primary-button">${first?'Criar conta':'Entrar'}</button><button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button></div>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
@@ -935,7 +961,7 @@ function drawGuide(){
   return '<article class="guide-block" style="'+styles+'">'+inside+tools+'</article>';
  }).join('');
  el.innerHTML=toolbar+hero+(blocks?'<div class="guide-grid" style="--guide-columns:'+cfg.columns+'">'+blocks+'</div>':'<div class="guide-empty">'+(ed?'Adicione blocos para montar o tutorial.':'O tutorial está sendo preparado.')+'</div>');
- el.querySelectorAll('[data-guide-image]').forEach(async img=>{const key=img.dataset.guideImage;if(!key)return;try{const ck='guide:'+key;if(S.cache[ck]){img.src=S.cache[ck];return}const snap=await F.getDoc(F.doc(db,'imagens',key)),src=snap.data()?.img;if(src){S.cache[ck]=src;img.src=src}}catch(err){console.warn('Imagem do guia indisponível.',err)}});
+ if(el.closest('.page')?.classList.contains('active'))el.querySelectorAll('[data-guide-image]').forEach(async img=>{const key=img.dataset.guideImage;if(!key)return;try{const ck='guide:'+key;if(S.cache[ck]){img.src=S.cache[ck];return}const snap=await F.getDoc(F.doc(db,'imagens',key)),src=snap.data()?.img;if(src){S.cache[ck]=src;img.src=src}}catch(err){console.warn('Imagem do guia indisponível.',err)}});
 }
 document.documentElement.addEventListener('lixie:themechange',drawGuide);
 async function editGuideSettings(){
@@ -1178,7 +1204,7 @@ function showPage(p,scroll=true){
   S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;$('#boxes').classList.remove('box-detail-open');
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x===page));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));
-  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='checklist'&&db)draw('checklist');if(p=='desejos')draw('desejos');if(p=='loja')drawStore();if(p==='divisoes')drawDivisions();
+  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='checklist'&&db)draw('checklist');if(p=='desejos')draw('desejos');if(p==='loja')drawStore();if(p==='divisoes')drawDivisions();if(p==='autenticidade')drawGuide();if(p==='conta'&&S.admin)users();
 }
 function go(p){
   const active=document.querySelector('.page.active')?.id;
@@ -1276,7 +1302,7 @@ if(FIREBASE.apiKey){
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks();drawGuide()},outage);
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
-    S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();S.hearts={};S.heartCountsLoaded=false;
+    S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();S.wishKnown=new Set();S.wishLoaded=false;S.wishLoadPromise=null;wishCacheAt.clear();wishPending.clear();S.hearts={};S.heartCountsLoaded=new Set();heartCacheAt.clear();heartPending.clear();
     if(S.f.boxcards?.by==='hearts')S.f.boxcards.by='rar';
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
     {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
@@ -1285,9 +1311,8 @@ if(FIREBASE.apiKey){
       if(!anon){if(!(await F.getDoc(ref)).exists())await F.setDoc(ref,{nome,loja:false});
         S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
       S.own=Object.fromEntries(Object.entries((await F.getDoc(F.doc(db,'colecoes',x.uid))).data()?.q||{}).map(([c,n])=>[fx(c),n]));
-      (await F.getDocs(F.collection(ref,'desejos'))).forEach(d=>S.wish.add(fx(d.data().code)))}
+    }
     account();redraw();drawBoxes();refreshAdmin();
-    if(S.admin)loadHeartCounts();
     if(document.querySelector('#perguntas.active'))qa();
     if(document.querySelector('#loja.active'))drawStore();
   },outage);
