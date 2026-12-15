@@ -303,7 +303,7 @@ document.addEventListener('click',async e=>{
   if(act=='export'){return exportar()}
   if(['txtedit','blocoadd','blocoedit','blocodel','blocomove'].includes(act))return textAct(b,act);
   if(act=='boxedit')return editBox(S.f.boxcards.box);
-  if(['boxfield','boxnota','boxdate','pullmode','pullset','pulldel','pulladd','lblboxes'].includes(act))return boxAct(b,act);
+  if(['boxfield','boxnota','boxdate','pullmode','pullset','pulldel','pulladd','pullsetadd','pullsetedit','pullsetdel','lblboxes'].includes(act))return boxAct(b,act);
   if(['grupoedit','rodapeedit','tabsedit'].includes(act))return miscAct(b,act);
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
@@ -360,8 +360,8 @@ function boxInfo(b){
   $('#boxInfo').innerHTML=`<div><div class="box-head"><div class="box-logo big" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div><h3>${esc(boxDisplayName(b))}${pen('boxname',`data-box="${esc(b)}"`)}</h3><p class="muted">${esc(M.date)}${pen('boxdate')} · ${esc(S.txt['grupo_'+slug(M.group)]??(GRUPOS[M.group]||M.group))}</p>
     <div class="box-stats"><div><b>${val(I.pacotes)}${pen('boxfield','data-f="pacotes"')}</b><span>${lbl('pac')}</span></div><div><b>${val(I.cartas)}${pen('boxfield','data-f="cartas"')}</b><span>${lbl('car')}</span></div><div><b>${boxCount[b]||0}</b><span>${lbl('dif')}</span></div></div>
     ${I.nota||ed?`<p class="muted"${textFormatStyle(I.notaStyle)?` style="${textFormatStyle(I.notaStyle)}"`:''}>${I.nota?esc(I.nota):'(sem observações)'}${pen('boxnota')}</p>`:''}${ed?'<button class="soft-button" data-act="boxedit" style="width:auto;padding:8px 12px;margin:8px 0">✏️ Editar tudo desta box de uma vez</button>':''}</div></div>
-    <h3>${lbl('pull')}${pen('lblboxes')}</h3>${ed?`<button class="soft-button" data-act="pullmode" data-box="${esc(b)}" style="width:auto;padding:7px 10px;margin:0 0 10px">⚙️ Exibição: ${pullMode==='divisao'?'Por divisão':'Por raridade'} · Mudar</button>`:''}${pullMode==='divisao'?sets.length?`<h4>Composição dos pacotes</h4><div class="table-wrap"><table class="pull-table"><thead><tr><th>Proporção dos pacotes</th><th>Composição</th></tr></thead><tbody>${sets.map(x=>`<tr><td>${esc(x.pacotes)} de ${esc(x.total)}</td><td>${esc(x.composicao)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Composição dos pacotes ainda não cadastrada para esta box.</p>':Object.keys(got).length?`<h4>Pull rate por raridade</h4><div class="table-wrap"><table class="pull-table"><thead><tr><th>${lbl('rar')}</th><th>${lbl('col')}</th><th>${lbl('cnt')}</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}${ed?pen('pullset',`data-r="${esc(r)}"`)+(got[r]!=null?pen('pulldel',`data-r="${esc(r)}"`).replace('✏️','🗑'):''):''}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Pull rate por raridade ainda não cadastrado para esta box.</p>'}
-    ${ed?'<button class="soft-button" data-act="pulladd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar raridade ao pull rate</button>':''}</div>`;
+    <h3>${lbl('pull')}${pen('lblboxes')}</h3>${ed?`<button class="soft-button" data-act="pullmode" data-box="${esc(b)}" style="width:auto;padding:7px 10px;margin:0 0 10px">⚙️ Exibição: ${pullMode==='divisao'?'Por pacote':'Por raridade'} · Mudar</button>`:''}${pullMode==='divisao'?sets.length?`<h4>Composição dos pacotes</h4><div class="table-wrap"><table class="pull-table"><thead><tr><th>Proporção dos pacotes</th><th>Composição</th>${ed?'<th>Ações</th>':''}</tr></thead><tbody>${sets.map((x,i)=>`<tr><td>${esc(x.pacotes)} de ${esc(x.total)}</td><td>${esc(x.composicao)}</td>${ed?`<td><button class="soft-button" data-act="pullsetedit" data-i="${i}" style="width:auto;padding:5px 8px">✏️</button> <button class="soft-button" data-act="pullsetdel" data-i="${i}" style="width:auto;padding:5px 8px">🗑️</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p class="muted">Composição dos pacotes ainda não cadastrada para esta box.</p>':Object.keys(got).length?`<h4>Pull rate por raridade</h4><div class="table-wrap"><table class="pull-table"><thead><tr><th>${lbl('rar')}</th><th>${lbl('col')}</th><th>${lbl('cnt')}</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}${ed?pen('pullset',`data-r="${esc(r)}"`)+(got[r]!=null?pen('pulldel',`data-r="${esc(r)}"`).replace('✏️','🗑'):''):''}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Pull rate por raridade ainda não cadastrado para esta box.</p>'}
+    ${ed?pullMode==='divisao'?'<button class="soft-button" data-act="pullsetadd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar composição de pacote</button>':'<button class="soft-button" data-act="pulladd" style="width:auto;padding:8px 12px;margin-top:10px">➕ Adicionar raridade ao pull rate</button>':''}</div>`;
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 function openBox(b,push=true){
@@ -1124,6 +1124,22 @@ async function boxAct(btn,act){
     else if(act=='pullset'){const r=btn.dataset.r,t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote). Vazio remove.`,I.pull?.[r]??'');if(t===null)return;const x=t.trim();await patchBox(b,o=>{x?o.pull[r]=x:delete o.pull[r]})}
     else if(act=='pulldel'){const r=btn.dataset.r;if(!confirm(`Remover o pull rate de ${r}?`))return;await patchBox(b,o=>{delete o.pull[r]})}
     else if(act=='pulladd'){const r=(prompt('Raridade (ex.: SSR)')||'').trim().replace(/\s+/g,'');if(!r)return;const t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote)`,I.pull?.[r]??'');if(t===null||!t.trim())return;await patchBox(b,o=>{o.pull[r]=t.trim()})}
+    else if(['pullsetadd','pullsetedit','pullsetdel'].includes(act)){
+      const sets=Array.isArray(I.pullSets)?I.pullSets.map(x=>({...x})):[],i=Number(btn.dataset.i);
+      if(act==='pullsetdel'){if(!Number.isInteger(i)||!sets[i])return;if(!confirm('Remover esta composição de pacote?'))return;sets.splice(i,1)}
+      else {
+        const old=act==='pullsetedit'?sets[i]:null;if(act==='pullsetedit'&&!old)return;
+        const ratio=prompt('Proporção de pacotes (ex.: 13/18)',old?`${old.pacotes}/${old.total}`:'');if(ratio===null)return;
+        const m=/^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(ratio);if(!m)return toast('Informe a proporção no formato pacotes/total, por exemplo 13/18.');
+        const pacotes=Number(m[1]),total=Number(m[2]);if(!Number.isInteger(pacotes)||!Number.isInteger(total)||pacotes<1||total<1||pacotes>total)return toast('A proporção precisa ter pacotes entre 1 e o total.');
+        const composicao=(prompt('Composição dos pacotes (ex.: 2R + 1SR + 1HR + 1SSR/UR/ZR)',old?.composicao||'')||'').trim();if(!composicao)return;
+        if(composicao.length>240)return toast('A composição pode ter no máximo 240 caracteres.');
+        const row={pacotes,total,composicao};if(old)sets[i]=row;else sets.push(row);
+      }
+      if(sets.length&&new Set(sets.map(x=>x.total)).size>1)return toast('Use o mesmo total de pacotes em todas as linhas da composição.');
+      if(sets.length&&sets.reduce((n,x)=>n+x.pacotes,0)>sets[0].total)return toast('A soma das proporções não pode passar o total de pacotes.');
+      await patchBox(b,o=>{if(sets.length)o.pullSets=sets;else delete o.pullSets});
+    }
     else if(act=='lblboxes'){const F2=Object.entries(LBL).map(([key,def])=>({key,def,label:def,cur:S.txt['lbl_'+key]??def})),v=await fieldsDlg('Rótulos da aba Boxes',F2);if(!v)return;await saveFields('lbl_',F2,v);boxInfo(b)}
   }catch(err){console.error(err);toast('Não foi possível salvar.')}
 }
@@ -1131,7 +1147,7 @@ async function editPullMode(b){
  if(!S.admin||!S.edit||!db||!b)return;
  const k=boxKey(b),I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},mode=I.pullMode||(I.pullSets?.length?'divisao':'raridade'),d=document.createElement('dialog');
  d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';
- d.innerHTML=`<div class="account-card" style="width:min(420px,92vw)"><h3>Exibição do pull rate</h3><p class="muted">Escolha qual tabela aparece na página desta box. Só uma opção será exibida.</p><label>Estilo<select class="control" id="pullModeChoice"><option value="raridade"${mode==='raridade'?' selected':''}>Por raridade</option><option value="divisao"${mode==='divisao'?' selected':''}>Por divisão de pacotes</option></select></label><p><button class="primary-button" type="button" data-save>Salvar estilo</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></div>`;
+ d.innerHTML=`<div class="account-card" style="width:min(420px,92vw)"><h3>Exibição do pull rate</h3><p class="muted">Escolha qual tabela aparece na página desta box. Só uma opção será exibida.</p><label>Estilo<select class="control" id="pullModeChoice"><option value="raridade"${mode==='raridade'?' selected':''}>Por raridade</option><option value="divisao"${mode==='divisao'?' selected':''}>Por pacote</option></select></label><p><button class="primary-button" type="button" data-save>Salvar estilo</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></div>`;
  document.body.append(d);d.querySelector('[data-cancel]').onclick=()=>d.close();d.querySelector('[data-save]').onclick=async()=>{const next=d.querySelector('#pullModeChoice').value;if(!['raridade','divisao'].includes(next))return;const save=d.querySelector('[data-save]');save.disabled=true;try{await patchBox(b,o=>{o.pullMode=next});d.close();toast('Exibição do pull rate atualizada.')}catch(err){console.error(err);save.disabled=false;toast('Não foi possível alterar a exibição do pull rate.')}};d.onclose=()=>d.remove();d.showModal();
 }
 async function miscAct(btn,act){
@@ -1162,7 +1178,7 @@ async function editBox(b){
     <p class="muted">Data da box</p><input class="control" id="beDate" value="${esc(meta[b].date)}">
     <p class="muted">Pacotes por box</p><input class="control" id="bePac" value="${esc(I.pacotes??'')}">
     <p class="muted">Cartas por pacote</p><input class="control" id="beCar" value="${esc(I.cartas??'')}">
-    <p class="muted">Tipo de pull rate exibido na página da box</p><select class="control" id="bePullMode"><option value="raridade"${(I.pullMode||(I.pullSets?.length?'divisao':'raridade'))==='raridade'?' selected':''}>Por raridade</option><option value="divisao"${(I.pullMode||(I.pullSets?.length?'divisao':'raridade'))==='divisao'?' selected':''}>Por divisão</option></select>
+    <p class="muted">Tipo de pull rate exibido na página da box</p><select class="control" id="bePullMode"><option value="raridade"${(I.pullMode||(I.pullSets?.length?'divisao':'raridade'))==='raridade'?' selected':''}>Por raridade</option><option value="divisao"${(I.pullMode||(I.pullSets?.length?'divisao':'raridade'))==='divisao'?' selected':''}>Por pacote</option></select>
     <p class="muted">Pull rate por raridade — uma raridade por linha. Ex.: <b>SSR: 1:2.25</b> ou <b>R: 3 por pacote</b></p>${ta('bePull',7,rs.map(r=>`${r}: ${pull[r]}`).join('\n'))}
     <p class="muted">Composição dos pacotes — uma configuração por linha, no formato <b>pacotes/total | composição</b>. Ex.: <b>13/18 | 2R + 1SR + 1HR + 1SSR/UR/ZR</b></p>${ta('bePullSets',4,(I.pullSets||[]).map(x=>`${x.pacotes}/${x.total} | ${x.composicao}`).join('\n'))}
     <p class="muted">Observações</p>${ta('beNota',4,I.nota||'')}<p class="muted">Formatação das observações</p>${textFormatMarkup('beNota',I.notaStyle||{})}
