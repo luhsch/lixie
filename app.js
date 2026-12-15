@@ -47,13 +47,34 @@ const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');l
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),own:{},hearts:{},heartCountsLoaded:false,prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
-const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null};
+const PRICE_CACHE_TTL=5*60*1000,priceCacheAt=new Map(),pricePending=new Set();
+const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null,profileOffers:{},profileOfferTimes:{},offerPending:new Map()};
+let shopDirectorySearchTimer;
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth;
 const PEN='style="width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:12px;vertical-align:middle"';
 const pen=(act,attrs='')=>S.admin&&S.edit?` <button class="soft-button" data-act="${act}" ${attrs} title="Editar" ${PEN}>✏️</button>`:'';
 
 const price=c=>S.prices[id(c.code)]?.p??null; /* sem preço até o admin definir */
+async function loadCardPrices(codes,refresh=true){
+  if(!db)return;
+  const now=Date.now(),keys=[...new Set([...codes].map(code=>id(code)))].filter(key=>!pricePending.has(key)&&now-(priceCacheAt.get(key)||0)>=PRICE_CACHE_TTL);
+  if(!keys.length)return;
+  keys.forEach(key=>pricePending.add(key));
+  const chunks=[];for(let i=0;i<keys.length;i+=30)chunks.push(keys.slice(i,i+30));
+  let changed=false,failed=false;
+  try{
+    for(let i=0;i<chunks.length;i+=5){
+      const group=chunks.slice(i,i+5),results=await Promise.all(group.map(async chunk=>({chunk,snap:await F.getDocs(F.query(F.collection(db,'precos'),F.where(F.documentId(),'in',chunk)))})));
+      for(const {chunk,snap} of results){
+        const found=new Set();snap.docs.forEach(doc=>{S.prices[fx(doc.id)]=doc.data();found.add(doc.id);changed=true});
+        chunk.forEach(key=>{if(!found.has(key)){S.prices[key]={p:null};changed=true}priceCacheAt.set(key,Date.now())});
+      }
+    }
+  }catch(err){failed=true;keys.forEach(key=>priceCacheAt.delete(key));console.warn('Não foi possível carregar os preços visíveis.',err)}
+  finally{keys.forEach(key=>pricePending.delete(key))}
+  if(changed&&refresh&&!failed)redraw();
+}
 const rank=c=>{let best=999,pos=1e9;CHARACTER_PRIORITY_LIST.forEach((e,i)=>{const m=e.regex.exec(c.n);if(m&&m.index<pos){pos=m.index;best=i}});return best};
 const WELCOME_DEFAULTS={hero_kicker:'✦ um cantinho mágico ✦',hero_title:'Bem-vinda ao mundo das cartas!',hero_desc:'Explore o catálogo, encontre suas favoritas e guarde cada descoberta.',hero_alt:'Trixie, a grande e poderosa, com sua capa mágica'};
 function updateWelcome(){
@@ -123,6 +144,7 @@ function draw(v){
     if(image?.complete&&image.naturalWidth)card.querySelector('.card-image').append(image);
     else if(!image)io.observe(card);
   });
+  if(v!=='checklist'&&el.closest('.page')?.classList.contains('active'))void loadCardPrices(f.by==='price'?L.map(c=>c.code):L.slice(0,f.n).map(c=>c.code));
 }
 const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
 function setHeartUI(code,on){
@@ -212,7 +234,7 @@ function bulkPrice(v){
     try{
       for(let i=0;i<L.length;i+=400){const w=F.writeBatch(db);
         L.slice(i,i+400).forEach(c=>{const ref=F.doc(db,'precos',id(c.code));v==null?w.delete(ref):w.set(ref,{p:v})});await w.commit()}
-      L.forEach(c=>{const k=id(c.code);v==null?delete S.prices[k]:S.prices[k]={p:v};setCardPrice(c.code,v)});
+      L.forEach(c=>{const k=id(c.code);v==null?delete S.prices[k]:S.prices[k]={p:v};priceCacheAt.set(k,Date.now());setCardPrice(c.code,v)});
       d.close();toast(`${L.length} cartas ${r} atualizadas.`);
     }catch(err){console.error(err);$('#bpOk').disabled=false;toast('Não foi possível salvar.')}
   };
@@ -264,9 +286,9 @@ document.addEventListener('click',async e=>{
     if(act=='img'){if(S.admin&&S.edit){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>upload([i.files[0]],code);i.click()}
       else{const im=b.querySelector('img');if(im){$('#zoom img').src=im.src;$('#zoom').showModal()}}return}
     if(act=='price'){if(!S.admin||!S.edit)return;const c=cards.get(code),cur=price(c),values=await fieldsDlg('Editar preço',[{label:`Preço da carta ${code} (R$)`,cur:cur==null?'':String(cur).replace('.',','),def:'Ex.: 12,50'}],'Deixe vazio para remover o preço.');if(!values)return;
-      const x=values[0].trim();if(!x){delete S.prices[k];await F.deleteDoc(F.doc(db,'precos',k));setCardPrice(code,null);return}
+      const x=values[0].trim();if(!x){delete S.prices[k];await F.deleteDoc(F.doc(db,'precos',k));priceCacheAt.set(k,Date.now());setCardPrice(code,null);return}
       const v=parseFloat(x.replace(',','.'));if(!(v>=0))return toast('Preço inválido');
-      S.prices[k]={p:v};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);setCardPrice(code,v);return}
+      S.prices[k]={p:v};await F.setDoc(F.doc(db,'precos',k),S.prices[k]);priceCacheAt.set(k,Date.now());setCardPrice(code,v);return}
     if(act=='name'){if(!S.admin||!S.edit)return;const c=cards.get(code),t=prompt('Nome da carta — deixe vazio para voltar ao original',c.n);if(t===null)return;
       const x=t.trim(),ref=F.doc(db,'meta','nomes');
       if(!x||x==c.o){await F.setDoc(ref,{[nk(code)]:F.deleteField()},{merge:true});delete S.names[nk(code)];c.n=c.o}
@@ -429,14 +451,30 @@ async function drawStore(){
     const [snap,orderSnap]=await Promise.all([F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true))),F.getDoc(F.doc(db,'meta','sellerOrder'))]);
     SHOP.sellerOrder=Array.isArray(orderSnap.data()?.uids)?orderSnap.data().uids:[];
     SHOP.profiles=snap.docs.map(d=>({uid:d.id,...d.data()}));
-    const rows=await Promise.all(SHOP.profiles.map(async p=>{try{const offers=await F.getDocs(F.collection(db,'lojas',p.uid,'ofertas'));return {p,offers:offers.docs.map(d=>d.data())}}catch{return {p,offers:[]}}}));
-    SHOP.profileOffers=Object.fromEntries(rows.map(({p,offers})=>[p.uid,offers]));
-    SHOP.directoryRows=rows;renderShopDirectory();
+    SHOP.directoryRows=SHOP.profiles.map(p=>({p,offers:SHOP.profileOffers[p.uid]||[]}));renderShopDirectory();
   }catch(err){console.error(err);const out=$('#shopSellers');if(out)out.innerHTML='<p class="muted">Não foi possível carregar a Loja.</p>'}
+}
+async function loadShopOffers(uid){
+  if(shopOffersCached(uid))return SHOP.profileOffers[uid];
+  delete SHOP.profileOffers[uid];
+  if(SHOP.offerPending.has(uid))return SHOP.offerPending.get(uid);
+  const task=(async()=>{try{const snap=await F.getDocs(F.collection(db,'lojas',uid,'ofertas'));SHOP.profileOfferTimes[uid]=Date.now();return SHOP.profileOffers[uid]=snap.docs.map(d=>d.data())}catch(err){console.warn('Não foi possível carregar as ofertas deste vendedor.',err);SHOP.profileOfferTimes[uid]=Date.now();return SHOP.profileOffers[uid]=[]}finally{SHOP.offerPending.delete(uid)}})();
+  SHOP.offerPending.set(uid,task);return task;
+}
+const shopOffersCached=uid=>Object.prototype.hasOwnProperty.call(SHOP.profileOffers,uid)&&Date.now()-(SHOP.profileOfferTimes[uid]||0)<PRICE_CACHE_TTL;
+function cacheShopOffers(uid,offers){
+  SHOP.profileOffers[uid]=offers;SHOP.profileOfferTimes[uid]=Date.now();
+  const row=SHOP.directoryRows.find(x=>x.p.uid===uid);if(row)row.offers=offers;
+}
+async function loadDirectoryOffers(){
+  await Promise.all(SHOP.profiles.map(p=>loadShopOffers(p.uid)));
+  SHOP.directoryRows=SHOP.profiles.map(p=>({p,offers:SHOP.profileOffers[p.uid]||[]}));
 }
 function renderShopDirectory(){
   const out=$('#shopSellers');if(!out)return;
-  const q=norm(SHOP.sellerQuery),orderedRows=orderedShopRows(),rows=orderedRows.map(({p,offers})=>{
+  const q=norm(SHOP.sellerQuery);
+  if(q&&SHOP.profiles.some(p=>!shopOffersCached(p.uid))){const search=SHOP.sellerQuery;out.innerHTML='<p class="muted">Carregando cartas dos vendedores para pesquisar…</p>';void loadDirectoryOffers().then(()=>{if(SHOP.sellerQuery===search&&SHOP.page==='list')renderShopDirectory()});return}
+  const orderedRows=orderedShopRows(),rows=orderedRows.map(({p,offers})=>{
     const matches=q?offers.filter(o=>Number(o.quantidade)>0&&Number(o.preco)>0&&(()=>{const c=shopCard(o.codigo),boxesOfCard=(c?.boxes||[]).flatMap(b=>[b,boxDisplayName(b)]);return [o.codigo,c?.n,...boxesOfCard].some(value=>norm(value||'').includes(q))})()):[];
     return {p,offers,matches,nameMatch:!q||norm(p.nome||'').includes(q)};
   }).filter(row=>row.nameMatch||row.matches.length>0);
@@ -464,8 +502,9 @@ function shopSellerCard(p,offers,matches=[]){
 async function openShopSeller(uid,manage=false){
   if(!uid)return toast('Não foi possível identificar o anúncio. Volte à Loja e tente novamente.');
   try{const cached=SHOP.directoryRows.find(row=>row.p.uid===uid);let profile,offers;
-    if(cached){profile=cached.p;offers=cached.offers}
-    else{const p=await F.getDoc(F.doc(db,'lojas',uid));if(!p.exists())return toast('Esse anúncio não está disponível.');profile={uid,...p.data()};const o=await F.getDocs(F.collection(db,'lojas',uid,'ofertas'));offers=o.docs.map(d=>d.data())}
+    if(cached)profile=cached.p;
+    else{const p=await F.getDoc(F.doc(db,'lojas',uid));if(!p.exists())return toast('Esse anúncio não está disponível.');profile={uid,...p.data()}}
+    offers=await loadShopOffers(uid);
     let wanted=[];
     if(profile.aceitaTroca)try{const w=await F.getDocs(F.collection(db,'lojas',uid,'quer'));wanted=w.docs.map(d=>d.data())}catch(err){console.warn('Não foi possível carregar as cartas procuradas pelo vendedor.',err)}
     SHOP.page='seller';SHOP.sellerId=uid;SHOP.manage=manage;SHOP.profile=profile;SHOP.offers=offers;SHOP.wantedCards=wanted;SHOP.mode='Venda';SHOP.step='select';SHOP.q='';SHOP.box='';SHOP.rarity='';SHOP.cart={};SHOP.have={};SHOP.want={};SHOP.pendingPhoto='';SHOP.pickedCodes=[];drawShopSeller();
@@ -550,7 +589,7 @@ async function addShopOffer(){
   const p=SHOP.profile,codes=[...new Set(SHOP.pickedCodes)];if(!p||!(S.admin||S.user?.uid===p.uid)||!codes.length)return toast('Pesquise e selecione uma ou mais cartas primeiro.');
   const priceText=String($('#spPrice')?.value||'').trim(),price=Number(priceText.replace(',','.')),qty=Number($('#spQty')?.value);if(!priceText||!Number.isFinite(price)||price<0||price>1000000||!Number.isInteger(qty)||qty<1||qty>999)return toast('Confira o preço e a quantidade.');
   if(codes.length>450)return toast('Selecione até 450 cartas por vez.');
-  try{const batch=F.writeBatch(db),values=codes.map(code=>({codigo:code,preco:Math.round(price*100),quantidade:qty,checklist:false}));values.forEach(val=>batch.set(F.doc(db,'lojas',p.uid,'ofertas',id(val.codigo)),val));await batch.commit();SHOP.offers=SHOP.offers.filter(x=>!codes.includes(x.codigo)).concat(values);SHOP.pickedCodes=[];drawShopSeller();toast(`${codes.length} carta${codes.length===1?'':'s'} adicionada${codes.length===1?'':'s'} à venda.`)}
+  try{const batch=F.writeBatch(db),values=codes.map(code=>({codigo:code,preco:Math.round(price*100),quantidade:qty,checklist:false}));values.forEach(val=>batch.set(F.doc(db,'lojas',p.uid,'ofertas',id(val.codigo)),val));await batch.commit();SHOP.offers=SHOP.offers.filter(x=>!codes.includes(x.codigo)).concat(values);cacheShopOffers(p.uid,SHOP.offers);SHOP.pickedCodes=[];drawShopSeller();toast(`${codes.length} carta${codes.length===1?'':'s'} adicionada${codes.length===1?'':'s'} à venda.`)}
   catch(err){console.error('Falha ao adicionar cartas na Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a gravação das cartas. Confira as regras publicadas.':'Não foi possível adicionar as cartas.')}
 }
 async function syncChecklistOffers(){
@@ -568,6 +607,7 @@ async function syncChecklistOffers(){
       const cardCode=fx(rawCode),ownedCount=Number(rawCount);
       if(cards.has(cardCode)&&Number.isInteger(ownedCount)&&ownedCount>1)duplicates.set(cardCode,Math.min(999,ownedCount-1));
     }
+    await loadCardPrices(duplicates.keys(),false);
     const writes=[],next=new Map(current);let linked=0,retired=0;
     for(const [cardCode,extraCount] of duplicates){
       const old=current.get(cardCode),suggestedPrice=price(cards.get(cardCode)),offer={codigo:cardCode,preco:Number(old?.preco)>0?old.preco:Math.round((suggestedPrice??0)*100),quantidade:extraCount,checklist:true};
@@ -580,7 +620,7 @@ async function syncChecklistOffers(){
     }
     stage='salvando quantidades nos anúncios';
     for(let i=0;i<writes.length;i+=450){const batch=F.writeBatch(db);writes.slice(i,i+450).forEach(offer=>batch.set(F.doc(db,'lojas',p.uid,'ofertas',id(offer.codigo)),offer));await batch.commit()}
-    SHOP.offers=[...next.values()];drawShopSeller();
+    SHOP.offers=[...next.values()];cacheShopOffers(p.uid,SHOP.offers);drawShopSeller();
     toast(linked?`${linked} carta${linked===1?'':'s'} sincronizada${linked===1?'':'s'} com os preços sugeridos da aba Boxes; você pode editá-los.${retired?` ${retired} sem repetidas foram pausadas.`:''}`:'Nenhuma repetida encontrada no checklist.');
   }catch(err){console.error(`Falha ao sincronizar repetidas do checklist durante ${stage}:`,err);toast(err?.code==='permission-denied'?'O Firebase recusou. Publique as regras atualizadas de firestore.rules no console do Firebase.':`Falha ao ${stage} (${err?.code||'erro'}): ${err?.message||'Confira sua conexão e tente novamente.'}`)}
   finally{if(button?.isConnected){button.disabled=false;button.textContent='Sincronizar repetidas do checklist'}}
@@ -588,7 +628,7 @@ async function syncChecklistOffers(){
 async function saveShopOffer(code){
   const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;
   const current=SHOP.offers.find(x=>x.codigo===code),linked=current?.checklist===true,priceText=String($(`[data-offer-price="${CSS.escape(code)}"]`)?.value||'').trim(),price=Number(priceText.replace(',','.')),qty=linked?current.quantidade:Number($(`[data-offer-qty="${CSS.escape(code)}"]`)?.value);if(!priceText||!Number.isFinite(price)||price<0||price>1000000||!Number.isInteger(qty)||qty<(linked?0:1)||qty>999)return toast('Confira o preço e a quantidade.');
-  try{const val={codigo:code,preco:Math.round(price*100),quantidade:qty,checklist:linked};await F.setDoc(F.doc(db,'lojas',p.uid,'ofertas',id(code)),val);SHOP.offers=SHOP.offers.map(x=>x.codigo===code?val:x);drawShopSeller();toast('Anúncio atualizado.')}
+  try{const val={codigo:code,preco:Math.round(price*100),quantidade:qty,checklist:linked};await F.setDoc(F.doc(db,'lojas',p.uid,'ofertas',id(code)),val);SHOP.offers=SHOP.offers.map(x=>x.codigo===code?val:x);cacheShopOffers(p.uid,SHOP.offers);drawShopSeller();toast('Anúncio atualizado.')}
   catch(err){console.error('Falha ao atualizar carta na Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a atualização. Confira as regras publicadas.':'Não foi possível atualizar a carta.')}
 }
 async function saveAllShopChanges(){
@@ -611,7 +651,7 @@ async function saveAllShopChanges(){
     const profile={nome:profileName,contato:contact,aceitaTroca:trade,apresentacao:bio,foto:photo,destaques:[],ativo:true,atualizado:F.serverTimestamp()};
     const refs=[{ref:F.doc(db,'lojas',p.uid),value:profile},...values.map(value=>({ref:F.doc(db,'lojas',p.uid,'ofertas',id(value.codigo)),value}))];
     for(let i=0;i<refs.length;i+=450){stage=i===0?'perfil e cartas':'cartas restantes';const batch=F.writeBatch(db);refs.slice(i,i+450).forEach(item=>batch.set(item.ref,item.value));await batch.commit()}
-    SHOP.profile={...profile,uid:p.uid};SHOP.pendingPhoto='';SHOP.offers=values;drawShopSeller();
+    SHOP.profile={...profile,uid:p.uid};SHOP.pendingPhoto='';SHOP.offers=values;cacheShopOffers(p.uid,values);drawShopSeller();
     const drafts=values.filter(value=>value.preco===0||value.quantidade===0).length;
     toast(drafts?`Alterações salvas. ${drafts} carta${drafts===1?'':'s'} sem preço ou estoque disponível segue${drafts===1?'':'m'} oculta${drafts===1?'':'s'} dos compradores.`:'Perfil e cartas salvos.');
   }catch(err){console.error(`Falha ao salvar tudo (${stage}):`,err);toast(err?.code==='permission-denied'?'O Firebase recusou a gravação. Publique as regras atualizadas de firestore.rules.':`Não foi possível salvar ${stage} (${err?.code||'erro'}): ${err?.message||'Tente novamente.'}`)}
@@ -624,7 +664,7 @@ async function removeShopOffer(code){
   try{
     const offerRef=F.doc(db,'lojas',p.uid,'ofertas',id(code));
     await F.deleteDoc(offerRef);
-    SHOP.offers=SHOP.offers.filter(x=>x.codigo!==code);drawShopSeller();toast('Carta removida do anúncio.')
+    SHOP.offers=SHOP.offers.filter(x=>x.codigo!==code);cacheShopOffers(p.uid,SHOP.offers);drawShopSeller();toast('Carta removida do anúncio.')
   }
   catch(err){console.error('Falha ao remover carta da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a remoção. Confira as regras publicadas.':'Não foi possível remover a carta.')}
 }
@@ -642,7 +682,7 @@ async function adminDeleteShop(uid){
     const batch=F.writeBatch(db);
     batch.delete(F.doc(db,'lojas',uid));if(userDoc.exists())batch.update(userRef,{loja:false});if(requestDoc.exists())batch.update(requestRef,{status:'removida',revisado:F.serverTimestamp()});
     await batch.commit();
-    SHOP.profiles=SHOP.profiles.filter(p=>p.uid!==uid);
+    SHOP.profiles=SHOP.profiles.filter(p=>p.uid!==uid);delete SHOP.profileOffers[uid];delete SHOP.profileOfferTimes[uid];SHOP.directoryRows=SHOP.directoryRows.filter(x=>x.p.uid!==uid);
     if(SHOP.sellerId===uid){SHOP.page='list';SHOP.sellerId='';SHOP.manage=false;SHOP.profile=null;SHOP.offers=[];SHOP.wantedCards=[]}
     toast('Loja excluída.');await drawStore();
   }catch(err){console.error('Falha ao excluir loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a exclusão. Confira as regras publicadas.':'Não foi possível excluir a loja.')}
@@ -682,7 +722,7 @@ async function syncWishlistToShopWanted(){
 async function removeShopWanted(code){const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;try{await F.deleteDoc(F.doc(db,'lojas',p.uid,'quer',id(code)));SHOP.wantedCards=SHOP.wantedCards.filter(c=>c.codigo!==code);drawShopSeller()}catch(err){console.error('Falha ao remover carta procurada na Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a remoção. Confira as regras publicadas.':'Não foi possível remover a carta.')}}
 function shopInput(e){
   if(e.target.matches('[data-shop-search]')){SHOP.q=e.target.value;renderShopResults()}
-  if(e.target.matches('[data-shop-seller-search]')){SHOP.sellerQuery=e.target.value;renderShopDirectory()}
+  if(e.target.matches('[data-shop-seller-search]')){SHOP.sellerQuery=e.target.value;clearTimeout(shopDirectorySearchTimer);shopDirectorySearchTimer=setTimeout(renderShopDirectory,300)}
   if(e.target.matches('[data-shop-code-search]'))renderShopCodeSuggestions(e.target.value);
 }
 function shopKeydown(e){
@@ -1138,7 +1178,7 @@ function showPage(p,scroll=true){
   S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;$('#boxes').classList.remove('box-detail-open');
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x===page));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));
-  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='desejos')draw('desejos');if(p=='loja')drawStore();if(p==='divisoes')drawDivisions();
+  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='checklist'&&db)draw('checklist');if(p=='desejos')draw('desejos');if(p=='loja')drawStore();if(p==='divisoes')drawDivisions();
 }
 function go(p){
   const active=document.querySelector('.page.active')?.id;
@@ -1176,7 +1216,7 @@ async function drawDivisions(){
  const form=$('#divisionCreate');if(form)form.onsubmit=createDivision;
  try{
    const snap=await F.getDocs(F.query(F.collection(db,'divisoes'),F.orderBy('criado','desc')));
-   divisionRows=await Promise.all(snap.docs.map(async d=>{const data=d.data(),r=await F.getDocs(F.collection(db,'divisoes',d.id,'reservas'));return {id:d.id,...data,reservas:r.docs.map(x=>({id:x.id,...x.data()}))}}));
+   divisionRows=await Promise.all(snap.docs.map(async d=>{const data=d.data(),ref=F.collection(db,'divisoes',d.id,'reservas');if(S.admin){const r=await F.getDocs(ref);return {id:d.id,...data,reservas:r.docs.map(x=>({id:x.id,...x.data()}))}}const mine=await F.getDoc(F.doc(db,'divisoes',d.id,'reservas',S.user.uid));return {id:d.id,...data,reservas:mine.exists()?[{id:mine.id,...mine.data()}]:[]}}));
    for(const d of divisionRows){const mine=d.reservas.find(r=>r.id===S.user.uid&&r.status==='aguardando_pagamento'&&r.prazo?.toDate()<=new Date());if(!mine)continue;try{await F.runTransaction(db,async tx=>{const p=F.doc(db,'divisoes',d.id),r=F.doc(db,'divisoes',d.id,'reservas',S.user.uid),[ps,rs]=await Promise.all([tx.get(p),tx.get(r)]);if(!ps.exists()||!rs.exists()||rs.data().status!=='aguardando_pagamento'||rs.data().prazo.toDate()>new Date())return;tx.update(p,{reservados:Math.max(0,(ps.data().reservados||0)-rs.data().qtd)});tx.update(r,{status:'expirada'})});d.reservados=Math.max(0,(d.reservados||0)-mine.qtd);mine.status='expirada'}catch(err){console.warn('Não foi possível encerrar a reserva vencida.',err)}}
    clearTimeout(divisionExpiryTimer);const ownDeadlines=divisionRows.flatMap(d=>d.reservas.filter(r=>r.id===S.user.uid&&r.status==='aguardando_pagamento'&&r.prazo?.toDate()>new Date()).map(r=>r.prazo.toDate().getTime()));if(ownDeadlines.length)divisionExpiryTimer=setTimeout(drawDivisions,Math.min(2147480000,Math.max(1000,Math.min(...ownDeadlines)-Date.now()+1000)));
    renderDivisions();
@@ -1184,9 +1224,10 @@ async function drawDivisions(){
 }
 function renderDivisions(){const out=$('#divisionList');if(!out)return;
  out.innerHTML=divisionRows.length?divisionRows.map(d=>{const key=boxKey(d.box),reserved=d.reservados||0,open=Math.max(0,d.total-reserved),image=divisionImage(key),mine=d.reservas.find(r=>r.id===S.user.uid),status=mine?.status;
-   const list=d.reservas.filter(r=>['aguardando_pagamento','pago'].includes(r.status));
+   const list=S.admin?d.reservas.filter(r=>['aguardando_pagamento','pago'].includes(r.status)):[];
    return `<article class="division-card"><div class="division-box-image"><img src="${esc(image)}" alt="Box ${esc(boxDisplayName(d.box))}" onerror="this.hidden=true"></div><div class="division-main"><div class="division-title"><div><h3>${esc(boxDisplayName(d.box))}</h3><p>Organização de <b>${esc(d.organizador)}</b></p></div>${S.admin?`<button class="soft-button danger" data-div="delete" data-id="${esc(d.id)}">Excluir</button>`:''}</div><div class="division-facts"><span><b>${open}</b> pacotes disponíveis</span><span><b>${money(d.preco/100)}</b> / pacote</span><span>Pagamento até <b>${esc(formatDivisionDate(d.prazo))}</b></span></div><p class="division-stage"><b>Situação da box:</b> ${esc(DIV_STAGE_LABELS[d.etapa]||DIV_STAGE_LABELS.aguardando)}</p>${mine?`<p class="division-note">Sua reserva: <b>${mine.qtd} pacote(s)</b> · ${status==='pago'?'Pagamento confirmado pelo organizador':status==='aguardando_pagamento'?'Aguardando pagamento':status==='expirada'?'Reserva expirada':'Reserva cancelada'}</p>`:''}<div class="division-buy">${open&&(!status||['expirada','cancelada'].includes(status))?`<label>Quantidade<select class="control" data-div-qty="${esc(d.id)}">${Array.from({length:Math.min(open,99)},(_,i)=>`<option>${i+1}</option>`).join('')}</select></label><button class="primary-button" data-div="reserve" data-id="${esc(d.id)}">Quero reservar</button>`:''}<a class="soft-button" href="${shopContactUrl(d.telefone,`Olá, ${d.organizador}! Tenho uma dúvida sobre a divisão de ${boxDisplayName(d.box)}.`)}" target="_blank" rel="noopener">Falar no WhatsApp</a></div><details class="division-roster"><summary>Participantes (${list.length})</summary>${list.length?`<ul>${list.map(r=>`<li>${esc(r.nome)} — ${r.qtd} pacote(s) ${r.status==='aguardando_pagamento'?'(aguardando pagamento)':'(pago)'}</li>`).join('')}</ul>`:'<p class="muted">Ainda sem participantes.</p>'}</details>${S.admin?`<div class="division-admin-controls"><label>Situação<select class="control" data-div-stage="${esc(d.id)}">${Object.entries(DIV_STAGE_LABELS).map(([k,v])=>`<option value="${k}"${(d.etapa||'aguardando')===k?' selected':''}>${v}</option>`).join('')}</select></label>${d.reservas.map(r=>`<div class="division-admin-row"><span>${esc(r.nome)} · ${r.qtd} pacote(s) · ${r.status}</span><div>${r.status==='aguardando_pagamento'?`<button class="soft-button" data-div="paid" data-id="${esc(d.id)}" data-uid="${esc(r.id)}">Marcar pago</button>`:''}<button class="soft-button danger" data-div="release" data-id="${esc(d.id)}" data-uid="${esc(r.id)}">Liberar vaga</button></div></div>`).join('')}</div>`:''}</div></article>`}).join(''):'<div class="empty-state"><div class="empty-inner"><h3>Nenhuma divisão aberta</h3><p>Quando houver uma divisão, ela aparecerá aqui.</p></div></div>';
  out.querySelectorAll('[data-div-stage]').forEach(s=>s.onchange=()=>updateDivisionStage(s.dataset.divStage,s.value));
+ if(!S.admin)out.querySelectorAll('.division-roster').forEach(roster=>roster.remove());
  out.querySelectorAll('.division-title').forEach((title,i)=>{const d=divisionRows[i],local=document.createElement('p');local.className='division-location';local.textContent=d.cidade&&d.estado?`${d.cidade}, ${d.estado}`:'Local não informado';title.querySelector('div').append(local)});
  out.querySelectorAll('.division-stage').forEach(stage=>{const freight=document.createElement('p');freight.className='division-freight';freight.textContent='Atenção: o frete não está incluído no preço dos pacotes e será cobrado à parte.';stage.after(freight)});
 }
@@ -1230,7 +1271,6 @@ if(FIREBASE.apiKey){
   const [app,f,a]=await Promise.all(['app','firestore','auth'].map(n=>import(u+n+'.js')));
   F=f;A=a;const firebaseApp=app.initializeApp(FIREBASE);db=F.getFirestore(firebaseApp);auth=A.getAuth(firebaseApp);
   const col=(n,fn)=>F.onSnapshot(F.collection(db,n),s=>{if(!s.metadata.fromCache)recovered();s.docs.forEach(d=>fn(d.id,d.data()));redraw()},outage);
-  F.onSnapshot(F.collection(db,'precos'),s=>{if(!s.metadata.fromCache)recovered();s.docChanges().forEach(change=>{const k=fx(change.doc.id),card=all.find(c=>id(c.code)===k);if(change.type==='removed')delete S.prices[k];else S.prices[k]=change.doc.data();if(card)setCardPrice(card.code,price(card))})},outage);
   S.fotos=(await F.getDoc(F.doc(db,'meta','fotos'))).data()||{};redraw();drawBoxes();
   F.onSnapshot(F.doc(db,'meta','nomes'),s=>{if(!s.metadata.fromCache)recovered();S.names=Object.fromEntries(Object.entries(s.data()||{}).map(([k,v])=>[fx(k),v]));all.forEach(c=>{const saved=S.names[nk(c.code)]??c.o,fix=CARD_CHARACTER_NAMES[c.code];c.n=fix&&(/Peaks of Peril, S\.08, Ep\.23/i.test(saved)||/travel-map scene card 01/i.test(saved))?fix:saved});redraw()},outage);
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks();drawGuide()},outage);

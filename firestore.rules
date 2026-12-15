@@ -91,7 +91,7 @@ service cloud.firestore {
     && request.resource.data.reservados == resource.data.reservados - get(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.qtd);
    allow delete: if admin();
    match /reservas/{u} {
-    allow read: if conta() && !banido();
+    allow read: if (eu(u) && conta() && !banido()) || admin();
     allow create: if eu(u) && conta() && !banido() && request.resource.data.keys().hasOnly(['uid','nome','qtd','status','criado','prazo'])
      && request.resource.data.uid == u && request.resource.data.nome == meuNome() && request.resource.data.qtd is int
      && request.resource.data.qtd > 0 && request.resource.data.qtd <= 99 && request.resource.data.status == 'aguardando_pagamento'
