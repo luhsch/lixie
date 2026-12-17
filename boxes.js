@@ -25,6 +25,13 @@ window.BOX_INFO = {
     pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2.25', UR: '1:3.6', LSR: '1:4.5', SGR: '1:19.3', SC: '1:216' } },
   'Moon Edition Box 8': { pacotes: 18, cartas: 6, nota: TCA + MOON + ' Pacotes por box: segundo anúncio de venda da Vol. 8 (18 pacotes de 6 cartas).',
     pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2.3', UR: '1:3.6', LSR: '1:4.52', SGR: '1:19.29', ZR: '1:102.86', SC: '1:216', '◇ZR': '1:6480' } },
+  'Moon Edition Box 11': { pacotes: 18, cartas: 5, pullMode: 'ambos',
+    nota: 'Caixa com 18 pacotes de 5 cartas. A configuração de 5/18 pacotes inclui uma vaga LSR/SGR/SC/◇ZR; a chance individual da ◇ZR não foi divulgada.',
+    pull: { '◇ZR': 'Possível na vaga de 5/18 pacotes (pool LSR/SGR/SC/◇ZR)' },
+    pullSets: [
+      { pacotes: 13, total: 18, composicao: '2R + 1SR + 1HR + 1SSR/UR/ZR' },
+      { pacotes: 5, total: 18, composicao: '2R + 1SR + 1HR + 1LSR/SGR/SC/◇ZR' }
+    ] },
 
   'Rainbow Box 1': { nota: TCA,
     pull: { R: '4 por pacote', TR: '3:4', TGR: '1:4', SR: '1:2', SSR: '1:3', UR: '1:6' } },
