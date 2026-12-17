@@ -16,15 +16,17 @@ const PONY_TOKENS=window.PONY_TOKENS||{
 const CHARACTER_PRIORITY_LIST=window.CHARACTER_PRIORITY_LIST||[];
 
 /* catálogo sem duplicadas: uma carta por código, com todas as boxes */
-const cards=new Map(), boxes=[], meta={};let box;
+const cards=new Map(), boxes=[], meta={}, includes=[];let box;
 for(const l of RAW.split('\n').map(x=>x.trim())){
   const p=l.split('|');
   const add=(r,code,n)=>{n=n.trim().replace(/^\$(\d+)$/,(m,i)=>PONY_TOKENS[i]||m);
     const k=cards.get(code)||{code,r,n,boxes:[]};if(!k.boxes.includes(box))k.boxes.push(box);cards.set(code,k)};
   if(p[0]=='@SET'){boxes.push(box=p[1]);meta[box]={date:p[2],group:p[3]}}
+  else if(p[0]=='@INCLUDE')includes.push([box,p[1]]);
   else if(p[0]=='B')p.slice(6).join('|').split(';').forEach((n,i)=>add(p[1],p[2]+String((+p[3]||1)+i).padStart(+p[4]||0,'0')+(p[5]||''),n));
   else if(p[0]=='I')add(p[1],p[2],p.slice(3).join('|'));
 }
+includes.forEach(([target,source])=>cards.forEach(c=>{if(c.boxes.includes(source)&&!c.boxes.includes(target))c.boxes.push(target)}));
 const all=[...cards.values()];
 const CARD_CHARACTER_NAMES={
   'QY03-N-019L1':'Applejack & Fluttershy — Peaks of Peril, S.08, Ep.23',
@@ -37,7 +39,8 @@ all.forEach(c=>{c.o=c.n;c.d=Math.min(...c.boxes.map(b=>dateKey(meta[b]?.date)));
 const dateOrig=Object.fromEntries(boxes.map(b=>[b,meta[b].date]));
 /* códigos antigos (HY06-PRT-…) → corretos (HY06-PTR-…): migra dados já salvos */
 const fx=k=>String(k).replace('HY06-PRT-','HY06-PTR-'), oldk=k=>String(k).replace('HY06-PTR-','HY06-PRT-');
-const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):k;
+const legacyStarterPhotoKey=k=>{const m=/^SD01-(RR|ER)0([1-6])$/.exec(String(k));if(!m)return k;return `SD01${String.fromCharCode(64+Number(m[2]))}-${m[1]}0${m[2]}`};
+const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):S.fotos[legacyStarterPhotoKey(k)]?legacyStarterPhotoKey(k):k;
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
