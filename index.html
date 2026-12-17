@@ -27,6 +27,20 @@
   <link rel="manifest" href="manifest.webmanifest">
   <title>Lixie</title>
   <script>
+    (()=>{
+      const key='lixie-refresh-guard-v1',now=Date.now(),nav=performance.getEntriesByType?.('navigation')?.[0];
+      try{
+        let until=Number(localStorage.getItem(key+'_until')||0);
+        if(until<=now){
+          localStorage.removeItem(key+'_until');
+          const times=JSON.parse(localStorage.getItem(key+'_times')||'[]').filter(t=>Number.isFinite(t)&&now-t<=3000);
+          if(nav?.type==='reload')times.push(now);
+          localStorage.setItem(key+'_times',JSON.stringify(times));
+          if(times.length>=4){until=now+30000;localStorage.setItem(key+'_until',String(until));localStorage.removeItem(key+'_times')}
+        }
+        if(until>now){window.__LIXIE_REFRESH_BLOCKED_UNTIL__=until;document.documentElement.classList.add('refresh-blocked')}
+      }catch{}
+    })();
     try{if(localStorage.getItem('lixie-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     try{const p=localStorage.getItem('lixie-palette'),valid=['trixie','twilight','fluttershy','applejack','rarity','rainbow','pinkie'];document.documentElement.dataset.palette=valid.includes(p)?p:'trixie'}catch{document.documentElement.dataset.palette='trixie'}
     try{const x=JSON.parse(localStorage.getItem('lixie-text-cache-v1')||'null');if(x&&typeof x==='object'&&!Array.isArray(x)){window.__LIXIE_TEXT_CACHE__=x;document.documentElement.classList.add('text-cache-pending')}}catch{}
@@ -47,6 +61,11 @@
     }
     * { box-sizing: border-box; }
     html.text-cache-pending body { visibility:hidden; }
+    html.refresh-blocked body > :not(#refreshGuard) { visibility:hidden !important; pointer-events:none !important; }
+    #refreshGuard { position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center; padding:24px; background:var(--paper,#f3faff); color:var(--ink,#20384b); text-align:center; }
+    #refreshGuard[hidden] { display:none; }
+    #refreshGuard h2 { margin:0 0 10px; font-size:clamp(22px,5vw,32px); }
+    #refreshGuard p { margin:0; color:var(--muted,#71889a); font-size:15px; line-height:1.6; }
     body { margin: 0; color: var(--ink); background: var(--paper); transition: background .25s, color .25s; }
     #outagePage { position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center; padding:24px; background:#f5f8fb; color:#263b4e; text-align:center; }
     #outagePage[hidden] { display:none; }
@@ -770,6 +789,16 @@
   </style>
 </head>
 <body>
+  <section id="refreshGuard" hidden role="alert" aria-live="assertive">
+    <div><h2>Atualizações pausadas</h2><p>Detectamos várias atualizações seguidas. Esta página será liberada em <strong id="refreshGuardCountdown">30</strong> segundos.</p></div>
+  </section>
+  <script>
+    (()=>{
+      let until=Number(window.__LIXIE_REFRESH_BLOCKED_UNTIL__||0);if(!until)return;
+      const page=document.getElementById('refreshGuard'),count=document.getElementById('refreshGuardCountdown');page.hidden=false;
+      const tick=()=>{const left=Math.max(0,Math.ceil((until-Date.now())/1000));count.textContent=String(left);if(left===0){page.hidden=true;document.documentElement.classList.remove('refresh-blocked');try{localStorage.removeItem('lixie-refresh-guard-v1_until')}catch{};return}setTimeout(tick,250)};tick();
+    })();
+  </script>
   <div class="side-magic" aria-hidden="true">
     <img class="side-trixie side-trixie-left" id="sideCharacterLeft" src="assets/trixie-mini.png" alt="">
     <img class="side-trixie side-trixie-right" id="sideCharacterRight" src="assets/trixie-portrait.png" alt="">
@@ -917,7 +946,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js?v=20261213-theme-cleanup-1"></script><script src="catalog.js?v=20261217-bp05-catalog-1"></script><script src="boxes.js?v=20261217-moon11-pull-1"></script><script type="module" src="app.js?v=20261217-box-info-merge-1"></script>
+  <script src="config.js?v=20261213-theme-cleanup-1"></script><script src="catalog.js?v=20261217-hy11-bp05-catalog-2"></script><script src="boxes.js?v=20261217-moon11-pull-1"></script><script type="module" src="app.js?v=20261217-box-info-merge-1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
