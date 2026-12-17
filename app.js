@@ -336,6 +336,11 @@ document.addEventListener('click',async e=>{
 /* aba Boxes: logo, pull rate, pacotes e cartas de cada box (dados em boxes.js) */
 const slug=b=>b.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/,''), boxKey=b=>{const m=/^Moon Edition Box (\d+)$/.exec(b);return m?'box-brilliant-bright-moon-box-'+m[1]:'box-'+slug(b)};
 const boxDisplayName=b=>S.boxes[boxKey(b)]?.nome||b;
+function boxInfoData(b){
+  const defaults=(window.BOX_INFO||{})[b]||{},saved=S.boxes[boxKey(b)]||{},pull={...(defaults.pull||{}),...(saved.pull||{})},hidden=new Set(saved.pullHidden||[]);
+  Object.entries(saved.pull||{}).forEach(([r,v])=>{if(v===null)delete pull[r]});hidden.forEach(r=>delete pull[r]);
+  return {...defaults,...saved,...(defaults.pull||saved.pull?{pull}:{}),pullSets:Object.hasOwn(saved,'pullSets')?saved.pullSets:defaults.pullSets};
+}
 const GRUPOS={'Main':'Moon Edition','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
 const boxCount={};all.forEach(c=>c.boxes.forEach(b=>boxCount[b]=(boxCount[b]||0)+1));
 const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;logoIO.unobserve(e.target);
@@ -353,7 +358,7 @@ function drawBoxes(){
 const LBL={pac:'pacotes por box',car:'cartas por pacote',dif:'cartas diferentes',pull:'Pull rate',rar:'Raridade',col:'Pull rate',cnt:'Cartas na box'};
 const lbl=k=>esc(S.txt['lbl_'+k]??LBL[k]);
 function boxInfo(b){
-  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{}, M=meta[b], got=I.pull||{}, sets=Array.isArray(I.pullSets)?I.pullSets:[], pullMode=I.pullMode||(sets.length?'divisao':'raridade'), cnt={}, ed=S.admin&&S.edit;
+  const I=boxInfoData(b), M=meta[b], got=I.pull||{}, sets=Array.isArray(I.pullSets)?I.pullSets:[], pullMode=I.pullMode||(sets.length?'divisao':'raridade'), cnt={}, ed=S.admin&&S.edit;
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
   const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>{const a=pullOdds(got[x]),c=pullOdds(got[y]);return a!=null&&c!=null&&a!==c?c-a:a!=null&&c==null?-1:a==null&&c!=null?1:rarRank(x)-rarRank(y)||x.localeCompare(y)});
   const val=v=>v==null||v===''?'—':esc(v);
@@ -1110,23 +1115,23 @@ async function saveFields(prefix,fields,vals){
   await saveTxt(o);loc.forEach(([k,v])=>v===undefined?delete S.txt[k]:S.txt[k]=v);cacheText();
 }
 async function patchBox(b,fn){
-  const k=boxKey(b),I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},val={...I,pull:{...(I.pull||{})}};
+  const k=boxKey(b),I=boxInfoData(b),val={...I,pull:{...(I.pull||{})}};
   fn(val);if(!Object.keys(val.pull).length)delete val.pull;
   for(const x of Object.keys(val))if(val[x]===undefined||val[x]==='')delete val[x];
   await saveBox(k,val);S.boxes[k]=val;applyDates();drawBoxes();boxInfo(b);
 }
 async function boxAct(btn,act){
   const b=btn.dataset.box||S.f.boxcards.box;if(!S.admin||!db||!b)return;
-  const I=S.boxes[boxKey(b)]||(window.BOX_INFO||{})[b]||{};
+  const I=boxInfoData(b);
   try{
     if(act=='boxname'){const t=prompt('Nome da box — deixe vazio para voltar ao original',boxDisplayName(b));if(t===null)return;const name=t.trim();await patchBox(b,o=>{o.nome=name&&name!==b?name:undefined});toast('Nome da box atualizado.');return}
     if(act=='boxfield'){const f=btn.dataset.f,t=prompt(f=='pacotes'?'Pacotes por box':'Cartas por pacote',I[f]??'');if(t===null)return;const v=numOrText(t);await patchBox(b,o=>{o[f]=v})}
     else if(act=='boxnota'){const r=await textDlg({head:'Observações da box',body:I.nota||'',formatText:true,...(I.notaStyle||{}),hint:'Deixe vazio para apagar o texto.'});if(!r)return;await patchBox(b,o=>{o.nota=r.body;o.notaStyle=textFormatData(r)})}
     else if(act=='boxdate'){const t=prompt('Data da box (ex.: April 2026, 2026, April 12, 2024)',meta[b].date);if(t===null)return;const x=t.trim();await patchBox(b,o=>{o.data=x&&x!=dateOrig[b]?x:undefined});redraw()}
     else if(act=='pullmode'){return editPullMode(b)}
-    else if(act=='pullset'){const r=btn.dataset.r,t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote). Vazio remove.`,I.pull?.[r]??'');if(t===null)return;const x=t.trim();await patchBox(b,o=>{x?o.pull[r]=x:delete o.pull[r]})}
-    else if(act=='pulldel'){const r=btn.dataset.r;if(!confirm(`Remover o pull rate de ${r}?`))return;await patchBox(b,o=>{delete o.pull[r]})}
-    else if(act=='pulladd'){const r=(prompt('Raridade (ex.: SSR)')||'').trim().replace(/\s+/g,'');if(!r)return;const t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote)`,I.pull?.[r]??'');if(t===null||!t.trim())return;await patchBox(b,o=>{o.pull[r]=t.trim()})}
+    else if(act=='pullset'){const r=btn.dataset.r,t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote). Vazio remove.`,I.pull?.[r]??'');if(t===null)return;const x=t.trim();await patchBox(b,o=>{if(x){o.pull[r]=x;o.pullHidden=(o.pullHidden||[]).filter(y=>y!==r)}else o.pull[r]=null})}
+    else if(act=='pulldel'){const r=btn.dataset.r;if(!confirm(`Remover o pull rate de ${r}?`))return;await patchBox(b,o=>{o.pull[r]=null})}
+    else if(act=='pulladd'){const r=(prompt('Raridade (ex.: SSR)')||'').trim().replace(/\s+/g,'');if(!r)return;const t=prompt(`Pull rate de ${r} (ex.: 1:4.5 ou 3 por pacote)`,I.pull?.[r]??'');if(t===null||!t.trim())return;await patchBox(b,o=>{o.pull[r]=t.trim();o.pullHidden=(o.pullHidden||[]).filter(x=>x!==r)})}
     else if(['pullsetadd','pullsetedit','pullsetdel'].includes(act)){
       const sets=Array.isArray(I.pullSets)?I.pullSets.map(x=>({...x})):[],i=Number(btn.dataset.i);
       if(act==='pullsetdel'){if(!Number.isInteger(i)||!sets[i])return;if(!confirm('Remover esta composição de pacote?'))return;sets.splice(i,1)}
@@ -1148,7 +1153,7 @@ async function boxAct(btn,act){
 }
 async function editPullMode(b){
  if(!S.admin||!S.edit||!db||!b)return;
- const k=boxKey(b),I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},mode=I.pullMode||(I.pullSets?.length?'divisao':'raridade'),d=document.createElement('dialog');
+ const k=boxKey(b),I=boxInfoData(b),mode=I.pullMode||(I.pullSets?.length?'divisao':'raridade'),d=document.createElement('dialog');
  d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';
  d.innerHTML=`<div class="account-card" style="width:min(420px,92vw)"><h3>Exibição do pull rate</h3><p class="muted">Escolha quais tabelas aparecem na página desta box.</p><label>Estilo<select class="control" id="pullModeChoice"><option value="raridade"${mode==='raridade'?' selected':''}>Por raridade</option><option value="divisao"${mode==='divisao'?' selected':''}>Por pacote</option><option value="ambos"${mode==='ambos'?' selected':''}>Ambas as tabelas</option></select></label><p><button class="primary-button" type="button" data-save>Salvar estilo</button> <button class="soft-button" type="button" data-cancel>Cancelar</button></p></div>`;
  document.body.append(d);d.querySelector('[data-cancel]').onclick=()=>d.close();d.querySelector('[data-save]').onclick=async()=>{const next=d.querySelector('#pullModeChoice').value;if(!['raridade','divisao','ambos'].includes(next))return;const save=d.querySelector('[data-save]');save.disabled=true;try{await patchBox(b,o=>{o.pullMode=next});d.close();toast('Exibição do pull rate atualizada.')}catch(err){console.error(err);save.disabled=false;toast('Não foi possível alterar a exibição do pull rate.')}};d.onclose=()=>d.remove();d.showModal();
@@ -1172,7 +1177,7 @@ async function saveBox(k,val){
 }
 async function editBox(b){
   if(!S.admin||!db||!b)return;
-  const k=boxKey(b),has=!!S.boxes[k],I=S.boxes[k]||(window.BOX_INFO||{})[b]||{},pull=I.pull||{};
+  const k=boxKey(b),has=!!S.boxes[k],I=boxInfoData(b),pull=I.pull||{};
   const rs=Object.keys(pull).sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
   let d=$('#boxDlg');if(!d){d=document.createElement('dialog');d.id='boxDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
   const ta=(id,rows,v)=>`<textarea class="control" id="${id}" rows="${rows}" style="height:auto;padding:10px">${esc(v)}</textarea>`;
@@ -1204,6 +1209,7 @@ async function editBox(b){
     for(const l of $('#bePull').value.split('\n')){if(!l.trim())continue;
       const m=/^\s*([^:=\s]+)\s*[:=]?\s*(.+?)\s*$/.exec(l);m?pl[m[1]]=m[2]:bad.push(l)}
     if(bad.length)return toast(`Linha inválida no pull rate: ${bad[0].slice(0,30)}`);
+    val.pullHidden=Object.keys((window.BOX_INFO||{})[b]?.pull||{}).filter(r=>!Object.hasOwn(pl,r));if(!val.pullHidden.length)delete val.pullHidden;
     for(const l of $('#bePullSets').value.split('\n')){if(!l.trim())continue;const m=/^\s*(\d+)\s*\/\s*(\d+)\s*\|\s*(.+?)\s*$/.exec(l);if(!m){badSets.push(l);continue}const pacotes=Number(m[1]),total=Number(m[2]),composicao=m[3].trim();if(!Number.isInteger(pacotes)||!Number.isInteger(total)||total<1||pacotes<1||pacotes>total||composicao.length>240){badSets.push(l);continue}sets.push({pacotes,total,composicao})}
     if(badSets.length)return toast(`Linha inválida na composição dos pacotes: ${badSets[0].slice(0,36)}`);
     if(sets.length&&new Set(sets.map(x=>x.total)).size>1)return toast('Use o mesmo total de pacotes em todas as linhas da composição.');
