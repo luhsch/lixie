@@ -9,6 +9,12 @@ const TCA = 'Pull rate: checklist da comunidade Trading Card Archives (v4.4, ago
 const MOON = ' Cartas por pacote calculado a partir do pull rate (3 R + 1 HR/PTR + 1 SR + 1 carta rara).';
 
 window.BOX_INFO = {
+  'Twilight Sparkle Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas: 50 do deck principal, 15 de cenas, 4 histórias e 1 personagem principal. Inclui mais 3 pacotes suplementares de 5 cartas cada.' },
+  'Fluttershy Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas: 50 do deck principal, 15 de cenas, 4 histórias e 1 personagem principal. Inclui mais 3 pacotes suplementares de 5 cartas cada.' },
+  'Pinkie Pie Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas: 50 do deck principal, 15 de cenas, 4 histórias e 1 personagem principal. Inclui mais 3 pacotes suplementares de 5 cartas cada.' },
+  'Apple Jack Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas: 50 do deck principal, 15 de cenas, 4 histórias e 1 personagem principal. Inclui mais 3 pacotes suplementares de 5 cartas cada.' },
+  'Rainbow Dash Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas: 50 do deck principal, 15 de cenas, 4 histórias e 1 personagem principal. Inclui mais 3 pacotes suplementares de 5 cartas cada.' },
+  'Rarity Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas: 50 do deck principal, 15 de cenas, 4 histórias e 1 personagem principal. Inclui mais 3 pacotes suplementares de 5 cartas cada.' },
   'Moon Edition Box 1': { cartas: 6, nota: TCA + MOON,
     pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2', UR: '1:4', LSR: '1:5', SGR: '1:20' } },
   'Moon Edition Box 2': { cartas: 6, nota: TCA + MOON + ' Taxas atribuídas pela ordem das raridades (a fonte veio embaralhada).',
@@ -31,6 +37,12 @@ window.BOX_INFO = {
     pullSets: [
       { pacotes: 13, total: 18, composicao: '2R + 1SR + 1HR + 1SSR/UR/ZR' },
       { pacotes: 5, total: 18, composicao: '2R + 1SR + 1HR + 1LSR/SGR/SC/◇ZR' }
+    ] },
+  'Princess Coronation Box': { pacotes: 20, cartas: 5, pullMode: 'divisao',
+    nota: 'Proporções do fabricante: 6/20 pacotes com 3C + 2U/SPR; 14/20 com 2C + 1U/SPR + 1U/SPR/SR/RR/GR/CR/※GR/※SPR/※CR/※RR + 1C/ER/※ER.',
+    pullSets: [
+      { pacotes: 6, total: 20, composicao: '3C + 2U/SPR' },
+      { pacotes: 14, total: 20, composicao: '2C + 1U/SPR + 1U/SPR/SR/RR/GR/CR/※GR/※SPR/※CR/※RR + 1C/ER/※ER' }
     ] },
 
   'Rainbow Box 1': { nota: TCA,
