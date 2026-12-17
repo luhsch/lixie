@@ -3,6 +3,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');setT
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'');
 const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const id=c=>encodeURIComponent(c);
+const printedCode=c=>String(c).replace(/-(?:day|night)$/,'');
 const RAW=window.RAW||'';
 const FIREBASE=window.FIREBASE||{apiKey:''};
 
@@ -152,10 +153,10 @@ function draw(v){
   const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:f.by=='hearts'?byHearts:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
   L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
-  grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), p=price(c);
-    return `<article class="card-item" data-code="${code}" data-owned="${v=='checklist'?(q?'true':'false'):'all'}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${code}<span class="card-rarity card-rarity-overlay">${esc(c.r)}</span></div><div class="card-body">
+  grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), printed=esc(printedCode(c.code)), p=price(c);
+    return `<article class="card-item" data-code="${code}" data-owned="${v=='checklist'?(q?'true':'false'):'all'}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${printed}<span class="card-rarity card-rarity-overlay">${esc(c.r)}</span></div><div class="card-body">
     ${v!='checklist'?`<div class="card-top"><button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button></div>`:''}
-    <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${code}</p>
+    <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${printed}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(boxDisplayName(x))}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
     :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}${S.admin?`<br><small>♥ ${S.heartCountsLoaded.has(id(c.code))?(S.hearts[id(c.code)]||0):'…'}</small>`:''}</p>`}</div></article>`}).join('');
@@ -454,7 +455,7 @@ async function loadSellerRequests(){
 async function sellers(){return drawStore()}
 const shopMoney=c=>money((Number(c)||0)/100),shopCard=code=>cards.get(code);
 const validShopContact=value=>{const s=String(value||'').trim(),digits=s.replace(/\D/g,'');return /^[+\d\s().-]+$/.test(s)&&digits.length>=10&&digits.length<=15};
-const shopCardInfo=code=>{const c=shopCard(code);return c?`${c.code} · ${c.n} · ${c.r}`:code};
+const shopCardInfo=code=>{const c=shopCard(code);return c?`${printedCode(c.code)} · ${c.n} · ${c.r}`:code};
 function shopContactUrl(contact,message){
   if(!validShopContact(contact))return '';
   const digits=String(contact||'').replace(/\D/g,'');
@@ -576,7 +577,7 @@ function renderShopResults(){
   const search=norm(SHOP.q),isHave=SHOP.mode==='Troca'&&SHOP.step==='trade-have',sellerViewingOwnSale=S.user?.uid===SHOP.sellerId&&SHOP.mode==='Venda';
   const source=isHave?SHOP.wantedCards.map(c=>({codigo:c.codigo,quantidade:999,preco:0})):SHOP.offers.filter(o=>o.quantidade>0&&o.preco>0);
   const filtered=source.filter(o=>{const c=shopCard(o.codigo);return c&&(!search||norm(`${c.code} ${c.n} ${c.r}`).includes(search))&&(!SHOP.box||c.boxes.includes(SHOP.box))&&(!SHOP.rarity||c.r===SHOP.rarity)}).slice(0,80);
-  out.innerHTML=filtered.map(o=>{const c=shopCard(o.codigo),selection=isHave?SHOP.have:SHOP.mode==='Troca'?SHOP.want:SHOP.cart,qty=selection[o.codigo]||0,max=isHave?999:o.quantidade;return `<article class="card-item shop-card" data-view="shop" data-code="${esc(c.code)}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${esc(c.code)}<span class="card-rarity card-rarity-overlay">${esc(c.r)}</span></div><div class="card-body"><p class="card-name">${esc(c.n)}</p><p class="card-code">${esc(c.code)}</p><div class="card-meta"><span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span></div>${!isHave?(sellerViewingOwnSale?`<label class="shop-inline-price">Seu preço (R$)<input class="control" type="text" inputmode="decimal" value="${(o.preco/100).toFixed(2)}" data-offer-price="${esc(o.codigo)}"></label><button class="soft-button shop-inline-save" data-shop="save-offer" data-code="${esc(c.code)}">Salvar preço</button><p class="shop-note">${o.quantidade} disponíveis</p>`:`<p class="card-price">${shopMoney(o.preco)}<br><small>${o.quantidade} disponíveis</small></p>`):''}<div class="shop-card-controls">${sellerViewingOwnSale?'':qty?`<div class="shop-quantity-step"><button type="button" aria-label="Diminuir quantidade" data-shop="qty-change" data-delta="-1" data-code="${esc(c.code)}">−</button><b>${qty}</b><button type="button" aria-label="Aumentar quantidade" data-shop="qty-change" data-delta="1" data-code="${esc(c.code)}" ${qty>=max?'disabled':''}>+</button></div>`:`<button class="primary-button shop-add-button" data-shop="add-qty" data-code="${esc(c.code)}">Adicionar</button>`}</div></div></article>`}).join('')||(isHave&&!SHOP.wantedCards.length?'<p class="muted">Este vendedor ainda não indicou cartas que procura. Você pode continuar sem especificar o que oferece.</p>':'<p class="muted">Nenhuma carta corresponde à pesquisa e aos filtros.</p>');
+  out.innerHTML=filtered.map(o=>{const c=shopCard(o.codigo),selection=isHave?SHOP.have:SHOP.mode==='Troca'?SHOP.want:SHOP.cart,qty=selection[o.codigo]||0,max=isHave?999:o.quantidade;return `<article class="card-item shop-card" data-view="shop" data-code="${esc(c.code)}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${esc(printedCode(c.code))}<span class="card-rarity card-rarity-overlay">${esc(c.r)}</span></div><div class="card-body"><p class="card-name">${esc(c.n)}</p><p class="card-code">${esc(printedCode(c.code))}</p><div class="card-meta"><span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span></div>${!isHave?(sellerViewingOwnSale?`<label class="shop-inline-price">Seu preço (R$)<input class="control" type="text" inputmode="decimal" value="${(o.preco/100).toFixed(2)}" data-offer-price="${esc(o.codigo)}"></label><button class="soft-button shop-inline-save" data-shop="save-offer" data-code="${esc(c.code)}">Salvar preço</button><p class="shop-note">${o.quantidade} disponíveis</p>`:`<p class="card-price">${shopMoney(o.preco)}<br><small>${o.quantidade} disponíveis</small></p>`):''}<div class="shop-card-controls">${sellerViewingOwnSale?'':qty?`<div class="shop-quantity-step"><button type="button" aria-label="Diminuir quantidade" data-shop="qty-change" data-delta="-1" data-code="${esc(c.code)}">−</button><b>${qty}</b><button type="button" aria-label="Aumentar quantidade" data-shop="qty-change" data-delta="1" data-code="${esc(c.code)}" ${qty>=max?'disabled':''}>+</button></div>`:`<button class="primary-button shop-add-button" data-shop="add-qty" data-code="${esc(c.code)}">Adicionar</button>`}</div></div></article>`}).join('')||(isHave&&!SHOP.wantedCards.length?'<p class="muted">Este vendedor ainda não indicou cartas que procura. Você pode continuar sem especificar o que oferece.</p>':'<p class="muted">Nenhuma carta corresponde à pesquisa e aos filtros.</p>');
   out.querySelectorAll('.card-item').forEach(card=>io.observe(card));
 }
 function drawShopManager(p){
@@ -588,7 +589,7 @@ function drawShopManager(p){
 }
 function renderShopCodeSuggestions(query){
   const out=$('#shopCodeSuggestions');if(!out)return;const q=norm(query||''),matches=q?all.filter(c=>norm(`${c.code} ${c.n}`).includes(q)).slice(0,10):[];
-  out.innerHTML=matches.map(c=>{const selected=SHOP.pickedCodes.includes(c.code);return `<button type="button" class="soft-button ${selected?'selected':''}" data-shop="pick-code" data-code="${esc(c.code)}">${selected?'✓ Selecionada · ':'＋ '}${esc(c.code)} · ${esc(c.n)}</button>`}).join('');
+  out.innerHTML=matches.map(c=>{const selected=SHOP.pickedCodes.includes(c.code);return `<button type="button" class="soft-button ${selected?'selected':''}" data-shop="pick-code" data-code="${esc(c.code)}">${selected?'✓ Selecionada · ':'＋ '}${esc(printedCode(c.code))} · ${esc(c.n)}</button>`}).join('');
 }
 function shopSelectedMarkup(){return SHOP.pickedCodes.length?`<span>Selecionadas (${SHOP.pickedCodes.length}):</span>${SHOP.pickedCodes.map(code=>`<button type="button" class="shop-selected-chip" data-shop="pick-code" data-code="${esc(code)}">${esc(code)} ×</button>`).join('')}`:'<span>Nenhuma carta selecionada. Toque nas sugestões para escolher.</span>'}
 async function shopPhoto(file){
