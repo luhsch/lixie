@@ -439,9 +439,10 @@ function refreshAccountBoxProgress(){const el=$('#accountBoxProgress');if(el)el.
 function account(first=false){
   const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';$('#divisoesTab').hidden=!logged;
   if(!db){el.innerHTML='<p role="status" aria-live="polite">Carregando, aguarde…</p>';return}
-  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};if(S.admin&&$('#conta').classList.contains('active'))users();return}
+  if(logged){el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3><h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><div class="chips">${auth?.currentUser?.providerData?.some(p=>p.providerId==='google.com')?'<span class="tag">Google conectado</span>':'<button type="button" class="soft-button" data-google-link>Conectar com Google</button>'}</div><section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};const googleLink=el.querySelector('[data-google-link]');if(googleLink)googleLink.onclick=()=>authenticateWithGoogle(true);if(S.admin&&$('#conta').classList.contains('active'))users();return}
   el.innerHTML=`<form class="account-card account-login-form"><p>${sharedDivisionId?'Para ver e reservar esta divisão, entre ou crie uma conta.':'A conta é opcional.'}</p><div class="account-login-fields"><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}</div>
-  <div class="account-login-actions"><button class="primary-button">${first?'Criar conta':'Entrar'}</button><button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button></div>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
+  <div class="account-login-actions"><button class="primary-button">${first?'Criar conta':'Entrar'}</button><button type="button" class="soft-button">${first?'Já tenho conta':'Primeiro acesso'}</button></div><p><button type="button" class="soft-button" data-google-signin>Continuar com Google</button></p><p class="muted">Se já tem uma conta Lixie, entre nela e conecte o Google para manter seus dados e permissões.</p>${first?'':'<p><button type="button" class="community-link" id="forgot">Esqueceu a senha?</button></p><div id="forgotBox" hidden></div>'}</form>`;
+  el.querySelector('[data-google-signin]').onclick=()=>authenticateWithGoogle(false);
   if(!first)$('#forgot').onclick=()=>{const b=$('#forgotBox'),L=window.DISCORD_ADMINS||[];b.hidden=!b.hidden;
     b.innerHTML='<p>Chame um admin no Discord e informe o seu usuário.</p>'+(L.map(x=>`<p>${x.id?`<a href="https://discord.com/users/${esc(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>`:esc(x.nome)}</p>`).join('')||'<p>Contato ainda não cadastrado.</p>')};
   el.querySelector('.soft-button').onclick=()=>account(!first);
@@ -452,6 +453,25 @@ function account(first=false){
       if(first&&auth.currentUser?.isAnonymous){await A.linkWithCredential(auth.currentUser,A.EmailAuthProvider.credential(mail,d.p));await auth.currentUser.getIdToken(true);location.reload()}
       else await(first?A.createUserWithEmailAndPassword:A.signInWithEmailAndPassword)(auth,mail,d.p)}
     catch(x){toast(x.code=='auth/email-already-in-use'?'Esse usuário já existe':'Usuário ou senha incorretos, ou sem conexão')}};
+}
+async function authenticateWithGoogle(linkExisting){
+  if(!auth||!A)return toast('A autenticação ainda está carregando.');
+  const user=auth.currentUser,provider=new A.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:'select_account'});
+  if(linkExisting&&!user)return toast('Entre na conta Lixie antes de conectar o Google.');
+  try{
+    if(linkExisting||user?.isAnonymous)await A.linkWithPopup(user,provider);
+    else await A.signInWithPopup(auth,provider);
+    toast(linkExisting?'Conta Google conectada.':'Login com Google concluído.');
+  }catch(err){
+    const code=err?.code||'';
+    toast(code==='auth/operation-not-allowed'?'Ative o provedor Google no Firebase Authentication.'
+      :code==='auth/unauthorized-domain'?'Adicione o domínio do Lixie aos domínios autorizados do Firebase.'
+      :code==='auth/credential-already-in-use'||code==='auth/account-exists-with-different-credential'?'Esta conta Google já está ligada a outro perfil Lixie. Entre nesse perfil para conectar a conta.'
+      :code==='auth/popup-blocked'?'O navegador bloqueou a janela do Google. Permita pop-ups para este site.'
+      :code==='auth/popup-closed-by-user'?'Login com Google cancelado.'
+      :'Não foi possível autenticar com Google. Tente novamente.');
+  }
 }
 function users(){
   $('#users').innerHTML='<h3>Usuários</h3><input class="control" id="usq" placeholder="Pesquisar usuário (começo do nome)" autocomplete="off"><div id="usr"></div><div id="sellerRequests"></div>';
