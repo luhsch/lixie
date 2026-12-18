@@ -55,10 +55,11 @@ const RARITY_ORDERS={
   promo:'N C U R SR HR SSR UR PR',
   fallback:'N ◇N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'
 };
+const RARITY_ORDER=RARITY_ORDERS.fallback.split(' ');
 const rarityOrderFor=boxName=>{
   const name=String(boxName||'').toLowerCase();
   if(/princess coronation|dispel cold|fantasy wonderland|discord moment|nightmere night|starter booster pack/.test(name))
-    return 'C ER U SPR TK SR CR GR RR ※ER ※GR ※SPR ※CR ※RR'.split(' ');
+    return 'C ER U SPR TK SR CR GR RR ※ER ※GR ※SPR ※CR ※RR';
   return RARITY_ORDERS[String(meta[boxName]?.group||'').toLowerCase()]||RARITY_ORDERS.fallback;
 };
 const rarRank=(r,boxName)=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),order=rarityOrderFor(boxName),i=order.split(' ').indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
