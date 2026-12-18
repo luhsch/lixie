@@ -454,14 +454,30 @@ function account(first=false){
       else await(first?A.createUserWithEmailAndPassword:A.signInWithEmailAndPassword)(auth,mail,d.p)}
     catch(x){toast(x.code=='auth/email-already-in-use'?'Esse usuário já existe':'Usuário ou senha incorretos, ou sem conexão')}};
 }
+async function mergeAnonymousCollection(uid,own){
+  if(!db||!uid||!Object.keys(own||{}).length)return;
+  const ref=F.doc(db,'colecoes',uid);
+  await F.runTransaction(db,async tx=>{
+    const snap=await tx.get(ref),q={...(snap.data()?.q||{})};
+    for(const [code,count] of Object.entries(own))q[code]=Math.max(Number(q[code])||0,Number(count)||0);
+    tx.set(ref,{q},{merge:true});
+  });
+}
 async function authenticateWithGoogle(linkExisting){
   if(!auth||!A)return toast('A autenticação ainda está carregando.');
   const user=auth.currentUser,provider=new A.GoogleAuthProvider();
   provider.setCustomParameters({prompt:'select_account'});
   if(linkExisting&&!user)return toast('Entre na conta Lixie antes de conectar o Google.');
+  const anonymousOwn=!linkExisting&&user?.isAnonymous?{...S.own}:null;
   try{
-    if(linkExisting||user?.isAnonymous)await A.linkWithPopup(user,provider);
-    else await A.signInWithPopup(auth,provider);
+    if(linkExisting)await A.linkWithPopup(user,provider);
+    else{
+      const result=await A.signInWithPopup(auth,provider);
+      if(anonymousOwn&&result.user.uid!==user.uid){
+        try{await mergeAnonymousCollection(result.user.uid,anonymousOwn)}
+        catch{toast('Login Google feito, mas não consegui mesclar o checklist anônimo.')}
+      }
+    }
     toast(linkExisting?'Conta Google conectada.':'Login com Google concluído.');
   }catch(err){
     const code=err?.code||'';
