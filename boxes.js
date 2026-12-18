@@ -91,7 +91,7 @@ window.BOX_INFO = {
 
   'Dispel Cold Box': { pacotes: 20, cartas: 5, pullMode: 'ambos',
     nota: 'Composição oficial KAYOU: 6/20 pacotes com 1C + 1C/TK + 2U/SPR + 1ER; 14/20 com 2C + 1U/SPR + 1 slot U/SPR/SR/GR/CR/※SPR/※GR/RR/※RR/※CR + 1 slot ER/※ER. Taxas por raridade estimadas pela divisão uniforme entre os tipos elegíveis de cada slot (card pool BP04); KAYOU publica o padrão de pacote, mas não odds individuais por raridade. Fontes: KAYOU (kayouofficial.com), PonyRec e CottierTCG.',
-    pull: { C: '~1,74 por pacote (estim.)', TK: '~0,01 por pacote (estim.)', U: '~0,61 por pacote (estim.)', SPR: '~0,95 por pacote (estim.)', SR: '~0,08 por pacote (estim.)', GR: '~0,07 por pacote (estim.)', CR: '~0,07 por pacote (estim.)', '※SPR': '~0,06 por pacote (estim.)', '※GR': '~0,03 por pacote (estim.)', RR: '~0,03 por pacote (estim.)', '※RR': '~0,03 por pacote (estim.)', '※CR': '~0,07 por pacote (estim.)', ER: '~0,53 por pacote (estim.)', '※ER': '~0,47 por pacote (estim.)' },
+    pull: { C: '~1,97 por pacote (estim.)', TK: '~0,03 por pacote (estim.)', U: '~0,61 por pacote (estim.)', SPR: '~0,95 por pacote (estim.)', SR: '~0,08 por pacote (estim.)', GR: '~0,07 por pacote (estim.)', CR: '~0,07 por pacote (estim.)', '※SPR': '~0,06 por pacote (estim.)', '※GR': '~0,03 por pacote (estim.)', RR: '~0,03 por pacote (estim.)', '※RR': '~0,03 por pacote (estim.)', '※CR': '~0,07 por pacote (estim.)', ER: '~0,53 por pacote (estim.)', '※ER': '~0,47 por pacote (estim.)' },
     pullSets: [
       { pacotes: 6, total: 20, composicao: '1C + 1C/TK + 2U/SPR + 1ER' },
       { pacotes: 14, total: 20, composicao: '2C + 1U/SPR + 1U/SPR/SR/GR/CR/※SPR/※GR/RR/※RR/※CR + 1ER/※ER' }
