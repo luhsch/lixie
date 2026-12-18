@@ -55,7 +55,12 @@ const RARITY_ORDERS={
   promo:'N C U R SR HR SSR UR PR',
   fallback:'N ◇N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'
 };
-const rarityOrderFor=boxName=>RARITY_ORDERS[String(meta[boxName]?.group||'').toLowerCase()]||RARITY_ORDERS.fallback;
+const rarityOrderFor=boxName=>{
+  const name=String(boxName||'').toLowerCase();
+  if(/princess coronation|dispel cold|fantasy wonderland|discord moment|nightmere night|starter booster pack/.test(name))
+    return 'C ER U SPR TK SR CR GR RR ※ER ※GR ※SPR ※CR ※RR'.split(' ');
+  return RARITY_ORDERS[String(meta[boxName]?.group||'').toLowerCase()]||RARITY_ORDERS.fallback;
+};
 const rarRank=(r,boxName)=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),order=rarityOrderFor(boxName),i=order.split(' ').indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
 
 const rarityLevel=r=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return /[◇※]/.test(r)?Math.min(4,n+1):n};
