@@ -187,10 +187,10 @@ function draw(v){
   const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
   ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data',qty:'Quantidade',hearts:'Corações'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
   const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r,f.box)-rarRank(b.r,f.box):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r,f.box)-rarRank(b.r,f.box)};
-  const byDate=(a,b)=>(a.d-b.d)*dm||(a.bi-b.bi)*dm||rarRank(a.r)-rarRank(b.r);
-  const byQuantity=(a,b)=>((S.own[a.code]||0)-(S.own[b.code]||0))*dm||rarRank(a.r)-rarRank(b.r);
-  const byHearts=(a,b)=>((S.hearts[id(a.code)]||0)-(S.hearts[id(b.code)]||0))*dm||rarRank(a.r)-rarRank(b.r);
-  const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:f.by=='hearts'?byHearts:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
+  const byDate=(a,b)=>(a.d-b.d)*dm||(a.bi-b.bi)*dm||rarRank(a.r,f.box)-rarRank(b.r,f.box);
+  const byQuantity=(a,b)=>((S.own[a.code]||0)-(S.own[b.code]||0))*dm||rarRank(a.r,f.box)-rarRank(b.r,f.box);
+  const byHearts=(a,b)=>((S.hearts[id(a.code)]||0)-(S.hearts[id(b.code)]||0))*dm||rarRank(a.r,f.box)-rarRank(b.r,f.box);
+  const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:f.by=='hearts'?byHearts:(a,b)=>(rarRank(a.r,f.box)-rarRank(b.r,f.box))*dm;
   L.sort(by);
   el.querySelector('.results-bar').textContent=`${L.length} ${L.length==1?'carta':'cartas'}`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:isBoxSearch?' em todas as boxes':'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), printed=esc(printedCode(c.code)), p=price(c);
