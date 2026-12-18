@@ -68,9 +68,9 @@ window.BOX_INFO = {
       { pacotes: 13, total: 18, composicao: '2R + 1SR + 1HR + 1SSR/UR/ZR' },
       { pacotes: 5, total: 18, composicao: '2R + 1SR + 1HR + 1LSR/SGR/SC/◇ZR' }
     ] },
-  'Starter Booster Pack': { cartas: 5, pullMode: 'ambos',
+  'Starter Booster Pack': { pacotes: 3, cartas: 5, pullMode: 'ambos',
     nota: 'Pool oficial Friendships Begin (Bonus Pack): 68 tipos em 9 raridades (C, U, SR, SPR, ER, GR, CR, ※ER, ※RR). Proporções de pacote: KAYOU. Taxas por raridade estimadas por pacote, com divisão uniforme entre os tipos listados nos slots compartilhados; médias aproximadas, não garantia. Não possui ※GR, ※CR nem ※SPR. Fontes: KAYOU (kayouofficial.com), PonyRec e CottierTCG.',
-    pull: { C: '2 por pacote', U: '1 a cada 2,43 pacotes (não garantida; estimativa)', SPR: '1 a cada 1,70 pacotes (não garantida; estimativa)', ER: '1 a cada 3 pacotes (não garantida; estimativa)', '※ER': '1 a cada 1,50 pacotes (não garantida; estimativa)', SR: '~0,75 por pacote (não garantida; estimativa)', GR: '1 a cada 12 pacotes (não garantida; estimativa)', CR: '1 a cada 12 pacotes (não garantida; estimativa)', '※RR': '1 a cada 12 pacotes (não garantida; estimativa)' },
+    pull: { C: '2 por pacote (6 por box de 3 pacotes)', U: '1 a cada 2,43 pacotes (~1,2 por box; não garantida; estimativa)', SPR: '1 a cada 1,70 pacotes (~1,8 por box; não garantida; estimativa)', ER: '1 a cada 3 pacotes (1 por box; não garantida; estimativa)', '※ER': '1 a cada 1,50 pacotes (~2 por box; não garantida; estimativa)', SR: '1 a cada 1,33 pacotes (~2,25 por box; não garantida; estimativa)', GR: '1 a cada 12 pacotes (~0,25 por box; não garantida; estimativa)', CR: '1 a cada 12 pacotes (~0,25 por box; não garantida; estimativa)', '※RR': '1 a cada 12 pacotes (~0,25 por box; não garantida; estimativa)' },
     pullSets: [
       { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
       { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
