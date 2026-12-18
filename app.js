@@ -4,6 +4,7 @@ const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerC
 const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const id=c=>encodeURIComponent(c);
 const printedCode=c=>String(c).replace(/-(?:day|night)$/,'');
+const waifuCardImage=code=>{const m=/^QY10-(.+)$/.exec(String(code));return m?`https://waifucards.ru/img/cards/MLP-T2W10/${encodeURIComponent(m[1])}.webp`:null};
 const RAW=window.RAW||'';
 const FIREBASE=window.FIREBASE||{apiKey:''};
 
@@ -237,9 +238,9 @@ const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)
   const attach=im=>{if(S.imageEls[imageKey]!==im)return;im.classList.toggle('land',im.naturalWidth>im.naturalHeight);const current=[...document.querySelectorAll(`[data-view="${view}"] .card-item,.card-item[data-view="${view}"]`)].find(card=>card.dataset.code===code);if(current&&!current.querySelector('.card-image img'))current.querySelector('.card-image').append(im)};
   if(S.imageEls[imageKey]){const im=S.imageEls[imageKey];if(im.complete&&im.naturalWidth)attach(im);return}
   const im=new Image();S.imageEls[imageKey]=im;
-  im.onload=()=>attach(im);im.onerror=()=>{if(S.imageEls[imageKey]===im)delete S.imageEls[imageKey]};
+  const remoteImage=waifuCardImage(code);im.onload=()=>attach(im);im.onerror=()=>{if(S.imageEls[imageKey]!==im)return;if(remoteImage&&im.src===remoteImage){im.src=`img/${k}.png`;return}delete S.imageEls[imageKey]};
   try{const fk=fotoKey(k);if(S.fotos[fk]&&!S.cache[k])S.cache[k]=(await F.getDoc(F.doc(db,'imagens',fk))).data()?.img}catch{}
-  im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'100px'});
+  im.src=S.cache[k]||remoteImage||`img/${k}.png`}),{rootMargin:'100px'});
 async function shrink(file){const im=await createImageBitmap(file),c=document.createElement('canvas');c.width=Math.min(420,im.width);c.height=Math.round(im.height*c.width/im.width);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
 async function upload(files,forced){
