@@ -76,6 +76,14 @@ window.BOX_INFO = {
   'Fun Moments Box 4': { nota: TCA,
     pull: { N: '4:5', '◇N': '1:5', R: '1:1.76', SR: '1:1', SSR: '1:3.75', UR: '1:6.43', CR: '1:90' } },
 
+  'Fun Moments Box 10': { pacotes: 30, pullMode: 'ambos',
+    nota: 'QY10: caixa chinesa com 30 pacotes de 4 ou 5 cartas. A lista tem 150 tipos; inclui 35 cartas R e 15 SR já catalogadas nas Moon Boxes 12 e 13.',
+    pull: { '◇CR': '1:180', CR: '1:90', UGR: '1:60', UR: '1:7.5', SSR: '1:3.7', SR: '1 por pacote', R: '1–2 por pacote', N: '2 por pacote (junto com ◇N)', '◇N': '2 por pacote (proporção aproximada 3 N : 2 ◇N)' },
+    pullSets: [
+      { pacotes: 17, total: 30, composicao: '2 N/◇N + 2 R + 1 SR, ou 2 N/◇N + 1 R + 1 ◇CR' },
+      { pacotes: 13, total: 30, composicao: '2 N/◇N + 1 R + 1 SR + 1 SSR/UR/UGR/CR' }
+    ] },
+
   'Adventure Trip Suitcase 3': { nota: 'FX03 · Star Edition Vol. 3, lançada em agosto de 2026. Pull rate ainda não confirmado.' },
   'Adventure Trip Suitcase 1': { nota: TCA + ' 1 pacote por box de raridade; 16 boxes na mala completa.',
     pull: { SSR: '1:2.74', SCR: '1:1.23', UR: '1:2.22', USR: '1:5.33', AR: '1:8', OR: '1:20.21', BP: '1:96', '◇AR': '1:384' } },
