@@ -21,7 +21,8 @@ const CHARACTER_PRIORITY_LIST=window.CHARACTER_PRIORITY_LIST||[];
 const cards=new Map(), boxes=[], meta={}, includes=[];let box;
 for(const l of RAW.split('\n').map(x=>x.trim())){
   const p=l.split('|');
-  const add=(r,code,n)=>{n=n.trim().replace(/^\$(\d+)$/,(m,i)=>PONY_TOKENS[i]||m);
+  const canonRarity=r=>String(r).replace(/^(.+)※$/,'※$1');
+  const add=(r,code,n)=>{r=canonRarity(r);n=n.trim().replace(/^\$(\d+)$/,(m,i)=>PONY_TOKENS[i]||m);
     const k=cards.get(code)||{code,r,n,boxes:[]};if(!k.boxes.includes(box))k.boxes.push(box);cards.set(code,k)};
   if(p[0]=='@SET'){boxes.push(box=p[1]);meta[box]={date:p[2],group:p[3]}}
   else if(p[0]=='@INCLUDE')includes.push([box,p[1]]);
@@ -354,8 +355,8 @@ document.addEventListener('click',async e=>{
 const slug=b=>b.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/,''), boxKey=b=>{const m=/^Moon Edition Box (\d+)$/.exec(b);return m?'box-brilliant-bright-moon-box-'+m[1]:'box-'+slug(b)};
 const boxDisplayName=b=>S.boxes[boxKey(b)]?.nome||b;
 function boxInfoData(b){
-  const defaults=(window.BOX_INFO||{})[b]||{},saved=S.boxes[boxKey(b)]||{},pull={...(defaults.pull||{}),...(saved.pull||{})},hidden=new Set(saved.pullHidden||[]);
-  Object.entries(saved.pull||{}).forEach(([r,v])=>{if(v===null)delete pull[r]});hidden.forEach(r=>delete pull[r]);
+  const defaults=(window.BOX_INFO||{})[b]||{},saved=S.boxes[boxKey(b)]||{},normalizePull=p=>Object.fromEntries(Object.entries(p||{}).map(([r,v])=>[String(r).replace(/^(.+)※$/,'※$1'),v])),defPull=normalizePull(defaults.pull),savedPull=normalizePull(saved.pull),pull={...defPull,...savedPull},hidden=new Set((saved.pullHidden||[]).map(r=>String(r).replace(/^(.+)※$/,'※$1')));
+  Object.entries(savedPull).forEach(([r,v])=>{if(v===null)delete pull[r]});hidden.forEach(r=>delete pull[r]);
   return {...defaults,...saved,...(defaults.pull||saved.pull?{pull}:{}),pullSets:Object.hasOwn(saved,'pullSets')?saved.pullSets:defaults.pullSets};
 }
 const GRUPOS={'Main':'Moon Edition','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
