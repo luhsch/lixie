@@ -45,24 +45,35 @@ const fx=k=>String(k).replace('HY06-PRT-','HY06-PTR-'), oldk=k=>String(k).replac
 const legacyStarterPhotoKey=k=>{const m=/^SD01-(RR|ER)0([1-6])$/.exec(String(k));if(!m)return k;return `SD01${String.fromCharCode(64+Number(m[2]))}-${m[1]}0${m[2]}`};
 const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):S.fotos[legacyStarterPhotoKey(k)]?legacyStarterPhotoKey(k):k;
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
-/* Ordem por linha conforme a sequência de raridades publicada pela WaifuCards. */
+/* Ordem de raridades por linha conforme a sequência definida para cada box. */
 const RARITY_ORDERS={
-  main:'R SR HR PTR SSR UR ZR LSR SGR SC CR YD DHK',
-  rainbow:'R SR TR TGR SSR UR MTR FR XR',
-  'fun moments':'N C U R SR HR SSR UR',
-  especial:'R SR HR SSR UR LSR SGR SC CR',
-  'decks & boxes':'C ER U SPR SR CR GR RR',
-  promo:'N C U R SR HR SSR UR PR',
-  fallback:'N ◇N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'
+  moon:'R SR HR SSR UR LSR SGR ZR SC ◇ZR',
+  rainbow:'R FR SR TR SSR MTR UR TGR USR XR',
+  rainbow5:'BASE ST TR R FR SR SSR UR TGR USR XR',
+  funMoments:'N R SR ◇N SSR UR UGR <CR ◇CR',
+  adventureTrip:'MTR SSR SCR UR USR AR OR BP ◇AR SE',
+  tcg:'C U ER SR CR GR ※ER ※GR RR ※SPR ※CR ※RR',
+  equestriaGirls:'SF ZP YD DA SP',
+  fallback:'N ◇N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH SE'
 };
 const RARITY_ORDER=RARITY_ORDERS.fallback.split(' ');
 const rarityOrderFor=boxName=>{
   const name=String(boxName||'').toLowerCase();
-  if(/princess coronation|dispel cold|fantasy wonderland|discord moment|nightmere night|starter booster pack/.test(name))
-    return 'C ER U SPR TK SR CR GR RR ※ER ※GR ※SPR ※CR ※RR';
-  return RARITY_ORDERS[String(meta[boxName]?.group||'').toLowerCase()]||RARITY_ORDERS.fallback;
+  if(name.startsWith('moon edition box'))return RARITY_ORDERS.moon;
+  if(name.startsWith('rainbow pack series 5'))return RARITY_ORDERS.rainbow5;
+  if(name.startsWith('rainbow box'))return RARITY_ORDERS.rainbow;
+  if(name.startsWith('fun moments box'))return RARITY_ORDERS.funMoments;
+  if(name.startsWith('adventure trip suitcase'))return RARITY_ORDERS.adventureTrip;
+  if(name.startsWith('equestria girls'))return RARITY_ORDERS.equestriaGirls;
+  if(/starter deck|starter booster pack|fantasy wonderland|discord moment|nightmere night|dispel cold|princess coronation/.test(name))return RARITY_ORDERS.tcg;
+  return RARITY_ORDERS.fallback;
 };
-const rarRank=(r,boxName)=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),order=rarityOrderFor(boxName),i=order.split(' ').indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
+const rarRank=(r,boxName)=>{
+  const order=rarityOrderFor(boxName),exact=order.indexOf(r);
+  if(exact>=0)return exact;
+  const base=r.replace(/^[?◇※]+|[◇※]+$/g,''),i=order.indexOf(base);
+  return i<0?1000:i+.5;
+};
 
 const rarityLevel=r=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return /[◇※]/.test(r)?Math.min(4,n+1):n};
 const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');let m=/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(s);if(m)return Number(m[1])/Number(m[2]);m=/^(\d+(?:\.\d+)?)\s+(?:por|per)\s+(?:pacote|pack|box)/.exec(s);return m?Number(m[1]):null};
