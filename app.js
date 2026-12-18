@@ -174,7 +174,7 @@ function draw(v){
   if(v=='checklist'&&f.by=='price')f.by='rar';
   const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
   ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data',qty:'Quantidade',hearts:'Corações'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
-  const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r,f.box)-rarRank(b.r,f.box):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r)-rarRank(b.r)};
+  const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r,f.box)-rarRank(b.r,f.box):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r,f.box)-rarRank(b.r,f.box)};
   const byDate=(a,b)=>(a.d-b.d)*dm||(a.bi-b.bi)*dm||rarRank(a.r)-rarRank(b.r);
   const byQuantity=(a,b)=>((S.own[a.code]||0)-(S.own[b.code]||0))*dm||rarRank(a.r)-rarRank(b.r);
   const byHearts=(a,b)=>((S.hearts[id(a.code)]||0)-(S.hearts[id(b.code)]||0))*dm||rarRank(a.r)-rarRank(b.r);
@@ -1211,7 +1211,7 @@ async function saveBox(k,val){
 async function editBox(b){
   if(!S.admin||!db||!b)return;
   const k=boxKey(b),has=!!S.boxes[k],I=boxInfoData(b),pull=I.pull||{};
-  const rs=Object.keys(pull).sort((x,y)=>rarRank(x)-rarRank(y)||x.localeCompare(y));
+  const rs=Object.keys(pull).sort((x,y)=>rarRank(x,b)-rarRank(y,b)||x.localeCompare(y));
   let d=$('#boxDlg');if(!d){d=document.createElement('dialog');d.id='boxDlg';d.style.cssText='max-height:92vh;overflow:auto;border:0;padding:0;background:none';document.body.append(d)}
   const ta=(id,rows,v)=>`<textarea class="control" id="${id}" rows="${rows}" style="height:auto;padding:10px">${esc(v)}</textarea>`;
   d.innerHTML=`<div class="account-card" style="width:min(520px,92vw)"><h3>${esc(boxDisplayName(b))}</h3>
