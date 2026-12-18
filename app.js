@@ -45,8 +45,8 @@ const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):S.fotos[legacyStarterPhot
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
 /* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
 const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
-const rarRank=r=>{const b=r.replace(/^[?◇※]/,''),i=RARITY_ORDER.indexOf(b);if(b=='SC')return RARITY_ORDER.indexOf('ZR')+.25+(/[◇※]/.test(r)?.5:0);return (i<0?1000:i)+(b!=r?.5:0)};
-const rarityLevel=r=>{const b=r.replace(/^[?◇※]/,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return /[◇※]/.test(r)?Math.min(4,n+1):n};
+const rarRank=r=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),i=RARITY_ORDER.indexOf(b);if(b=='SC')return RARITY_ORDER.indexOf('ZR')+.25+(/[◇※]/.test(r)?.5:0);return (i<0?1000:i)+(b!=r?.5:0)};
+const rarityLevel=r=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return /[◇※]/.test(r)?Math.min(4,n+1):n};
 const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');let m=/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(s);if(m)return Number(m[1])/Number(m[2]);m=/^(\d+(?:\.\d+)?)\s+(?:por|per)\s+(?:pacote|pack|box)/.exec(s);return m?Number(m[1]):null};
 const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
@@ -117,27 +117,38 @@ function updateWelcome(){
 }
 
 /* telas de cartas: Preços, Checklist e Lista de Desejos */
-const views=['checklist','desejos','boxcards'];
+const views=['checklist','desejos','boxcards','boxsearch'];
 function setup(v){
-  const f=S.f[v]={q:'',box:'',r:'',st:'',n:60,by:'rar',dir:'asc'}, el=$(`[data-view=${v}]`);
+  const isBoxSearch=v==='boxsearch';
+  const f=S.f[v]={q:'',box:'',r:'',st:'',n:60,by:'rar',dir:(v==='boxcards'||isBoxSearch)?'desc':'asc'}, el=$(`[data-view=${v}]`);
   const sel=(k,first,list)=>`<select class="control" data-k="${k}"><option value="">${first}</option>${list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select>`;
-  el.innerHTML=`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,boxDisplayName(b)]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>
-  <div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button><span class="page-count"></span></div>`;
+  const body=`<div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button><span class="page-count"></span></div>`;
+  el.innerHTML=isBoxSearch
+    ?`<div class="toolbar box-search-toolbar"><input class="control" data-k="q" placeholder="Pesquisar código ou personagem em todas as boxes" aria-label="Pesquisar cartas por código ou personagem"><select class="control" data-k="r" aria-label="Filtrar por raridade">${rarOpts(rarsOf(''),'')}</select><button type="button" class="soft-button box-search-clear" data-act="boxsearch-clear" hidden>Limpar</button></div><div class="box-search-results" hidden>${body}</div>`
+    :`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,boxDisplayName(b)]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>${body}`;
   el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
     if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
     draw(v)};
+  if(isBoxSearch)el.querySelector('[data-k=q]').onkeydown=e=>{if(e.key==='Escape'&&(f.q||f.r)){f.q='';f.r='';f.n=60;e.target.value='';el.querySelector('[data-k=r]').value='';draw(v)}};
   el.querySelector('.pagination button').onclick=()=>{f.n+=60;draw(v)};
   el.querySelector('.order').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;
-    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date','qty']:v=='boxcards'?(S.admin?['rar','price','date','hearts']:['rar','price','date']):['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
+    if(b.dataset.t=='by'){const m=v=='checklist'?['rar','date','qty']:(v=='boxcards'||isBoxSearch)?(S.admin?['rar','price','date','hearts']:['rar','price','date']):['rar','price','date'];f.by=m[(m.indexOf(f.by)+1)%m.length]}
     else f.dir=f.dir=='asc'?'desc':'asc';
     f.n=60;draw(v)};
 }
 function draw(v){
-  const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid');
+  const f=S.f[v], el=$(`[data-view=${v}]`), grid=el.querySelector('.card-grid'), isBoxSearch=v==='boxsearch', searchActive=isBoxSearch&&Boolean(f.q.trim()||f.r);
   const existingImages=new Map([...grid.querySelectorAll('.card-item')].map(card=>[card.dataset.code,card.querySelector('.card-image img')]).filter(([,img])=>img));
   grid.querySelectorAll('.card-item').forEach(card=>io.unobserve(card));
+  if(isBoxSearch){
+    const res=el.querySelector('.box-search-results'), clr=el.querySelector('[data-act="boxsearch-clear"]');
+    if(res)res.hidden=!searchActive;
+    if(clr)clr.hidden=!searchActive;
+    if($('#boxDetail').hidden){$('#boxList').hidden=searchActive;$('#boxes').classList.toggle('box-search-active',searchActive)}
+    if(!searchActive){grid.innerHTML='';el.querySelector('.results-bar').textContent='';el.querySelector('.pagination').hidden=true;return}
+  }
   el.querySelector('.tools').innerHTML=S.admin&&S.edit&&v!='desejos'?`<label class="soft-button">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${v!='checklist'?'<button class="soft-button" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
-  if(v!='precos'&&v!='boxcards'&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
+  if(v!='precos'&&v!='boxcards'&&!isBoxSearch&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
   if(v==='desejos'&&el.closest('.page')?.classList.contains('active')&&S.user&&!S.wishLoaded){grid.innerHTML='<p class="muted">Carregando lista de desejos…</p>';el.querySelector('.pagination').hidden=true;void loadFullWishlist().then(()=>{if(el.closest('.page')?.classList.contains('active')&&S.wishLoaded)draw('desejos')});return}
   const terms=norm(f.q).split(' ').filter(Boolean);
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
@@ -152,14 +163,14 @@ function draw(v){
   const byHearts=(a,b)=>((S.hearts[id(a.code)]||0)-(S.hearts[id(b.code)]||0))*dm||rarRank(a.r)-rarRank(b.r);
   const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:f.by=='hearts'?byHearts:(a,b)=>(rarRank(a.r)-rarRank(b.r))*dm;
   L.sort(by);
-  el.querySelector('.results-bar').textContent=`${L.length} cartas`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:'');
+  el.querySelector('.results-bar').textContent=`${L.length} ${L.length==1?'carta':'cartas'}`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:isBoxSearch?' em todas as boxes':'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), printed=esc(printedCode(c.code)), p=price(c);
     return `<article class="card-item" data-code="${code}" data-owned="${v=='checklist'?(q?'true':'false'):'all'}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${printed}<span class="card-rarity card-rarity-overlay">${esc(c.r)}</span></div><div class="card-body">
     ${v!='checklist'?`<div class="card-top"><button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button></div>`:''}
     <p class="card-name"${S.admin&&S.edit?' data-act="name" title="Editar nome" style="cursor:pointer"':''}>${esc(c.n)}${S.admin&&S.edit?' ✏️':''}</p><p class="card-code">${printed}</p>
     <div class="card-meta">${c.boxes.length>1?`<button type="button" class="meta-pill meta-more" data-act="boxes" aria-expanded="${S.ob.has(c.code)}">Em ${c.boxes.length} boxes ${S.ob.has(c.code)?'▴':'▾'}</button><ul class="box-list"${S.ob.has(c.code)?'':' hidden'}>${c.boxes.map(x=>`<li>${esc(boxDisplayName(x))}</li>`).join('')}</ul>`:`<span class="meta-pill">${esc(boxDisplayName(c.boxes[0]))}</span>`}</div>
     ${v=='checklist'?`<div class="quantity"><button data-act="minus">−</button><span>${q}</span><button data-act="plus">+</button></div>`
-    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}${S.admin?`<br><small>♥ ${S.heartCountsLoaded.has(id(c.code))?(S.hearts[id(c.code)]||0):'…'}</small>`:''}</p>`}</div></article>`}).join('');
+    :`<p class="card-price"><button data-act="price">${p==null?'Sem preço':money(p)}</button>${pen('price')}${S.admin?`<br><small>♥ ${S.heartCountsLoaded.has(id(c.code))?(S.hearts[id(c.code)]||0):'…'}</small>`:''}</p>`}</div></article>`}).join('')||(isBoxSearch?'<p class="muted box-search-empty">Nenhuma carta encontrada para esta pesquisa.</p>':'');
   {const shown=Math.min(f.n,L.length),rest=L.length-shown,pg=el.querySelector('.pagination');
     pg.hidden=!L.length;
     const btn=pg.querySelector('button');btn.hidden=rest<=0;btn.textContent=`Carregar mais (faltam ${rest} ${rest==1?'carta':'cartas'})`;
@@ -169,12 +180,12 @@ function draw(v){
     if(image?.complete&&image.naturalWidth)card.querySelector('.card-image').append(image);
     else if(!image)io.observe(card);
   });
-  if(v!=='checklist'&&el.closest('.page')?.classList.contains('active')){
+  if(v!=='checklist'&&el.closest('.page')?.classList.contains('active')&&(!isBoxSearch||$('#boxDetail').hidden)){
     const requested=f.by==='price'?L.map(c=>c.code):L.slice(0,f.n).map(c=>c.code);
     void loadCardPrices(requested);if(S.admin)void loadHeartCounts(f.by==='hearts'?L.map(c=>c.code):requested);if(S.user)void loadWishCards(L.slice(0,f.n).map(c=>c.code));
   }
 }
-const redraw=()=>views.forEach(v=>{if(v!='boxcards'||S.f.boxcards.box)draw(v)});
+const redraw=()=>views.forEach(v=>{if(v=='boxcards'&&!S.f.boxcards.box)return;if(v=='boxsearch'&&!(S.f.boxsearch?.q?.trim()||S.f.boxsearch?.r))return;draw(v)});
 function setHeartUI(code,on){
   document.querySelectorAll('.card-item').forEach(card=>{if(card.dataset.code!==code)return;
     const button=card.querySelector('[data-act="heart"]');if(!button)return;
@@ -232,7 +243,7 @@ const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)
 async function shrink(file){const im=await createImageBitmap(file),c=document.createElement('canvas');c.width=Math.min(420,im.width);c.height=Math.round(im.height*c.width/im.width);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
 async function upload(files,forced){
-  const key=s=>s.toUpperCase().replace(/[^A-Z0-9◇?]/g,''), map=new Map([...all.map(c=>[key(c.code),c.code]),...boxes.map(b=>[key(boxKey(b)),boxKey(b)])]);let ok=0;const bad=[];
+  const key=s=>s.toUpperCase().replace(/[^A-Z0-9◇?※]/g,''), map=new Map([...all.map(c=>[key(c.code),c.code]),...boxes.map(b=>[key(boxKey(b)),boxKey(b)])]);let ok=0;const bad=[];
   for(const f of files){const code=forced||map.get(key(f.name.replace(/\.[^.]+$/,'')));
     try{if(!code)throw 0;const k=id(code),img=await shrink(f),t=Date.now(),b=F.writeBatch(db);
       b.set(F.doc(db,'imagens',k),{img});b.set(F.doc(db,'meta','fotos'),{[k]:t},{merge:true});await b.commit();S.cache[k]=img;S.fotos[k]=t;if(cards.has(code))setCardImage(code,img);toast(`Enviando ${++ok}/${files.length}`)}
@@ -285,7 +296,7 @@ async function importar(file){
   try{
     const d=JSON.parse(await file.text());
     if(!d||!d.owned||typeof d.owned!='object'||Array.isArray(d.owned))return toast('Arquivo de backup inválido.');
-    const key=s=>String(s).toUpperCase().replace(/[^A-Z0-9◇?]/g,''),map=new Map(all.map(c=>[key(c.code),c.code])),q={};let skip=0;
+    const key=s=>String(s).toUpperCase().replace(/[^A-Z0-9◇?※]/g,''),map=new Map(all.map(c=>[key(c.code),c.code])),q={};let skip=0;
     for(const[c,n]of Object.entries(d.owned)){const v=parseInt(n,10);if(!(v>0))continue;const code=map.get(key(c));code?q[code]=v:skip++}
     const n=Object.keys(q).length,cur=Object.keys(S.own).length;
     if(!n)return toast('Nenhuma carta reconhecida no arquivo.');
@@ -304,6 +315,7 @@ document.addEventListener('click',async e=>{
   if(act=='boxname'){return boxAct(b,act)}
   if(act=='del'){return apagarPergunta(b)}
   if(act=='bulkprice'){return bulkPrice(b.closest('[data-view]')?.dataset.view)}
+  if(act=='boxsearch-clear'){const f=S.f.boxsearch,el=$('[data-view=boxsearch]');if(!f||!el)return;f.q='';f.r='';f.n=60;el.querySelector('[data-k=q]').value='';el.querySelector('[data-k=r]').value='';draw('boxsearch');el.querySelector('[data-k=q]').focus();return}
   if(act=='export'){return exportar()}
   if(['txtedit','blocoadd','blocoedit','blocodel','blocomove'].includes(act))return textAct(b,act);
   if(act=='boxedit')return editBox(S.f.boxcards.box);
@@ -329,7 +341,7 @@ document.addEventListener('click',async e=>{
       on?w.set(ref,{code}):w.delete(ref);w.set(F.doc(db,'coracoes',k),{n:F.increment(on?1:-1)},{merge:true});await w.commit();
       on?S.wish.add(code):S.wish.delete(code);S.wishKnown.add(k);wishCacheAt.set(k,Date.now());
       if(S.admin&&S.heartCountsLoaded.has(k)){S.hearts[k]=Math.max(0,(S.hearts[k]||0)+(on?1:-1));setHeartCount(code,S.hearts[k])}
-      setHeartUI(code,on);b.disabled=false;if(S.f.boxcards.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards');return}
+      setHeartUI(code,on);b.disabled=false;if(S.f.boxcards.by==='hearts'&&!$('#boxDetail').hidden)draw('boxcards');if(S.f.boxsearch?.by==='hearts'&&$('#boxDetail').hidden&&(S.f.boxsearch.q.trim()||S.f.boxsearch.r))draw('boxsearch');return}
     const before=S.own[code]||0,q=Math.max(0,before+(act=='plus'?1:-1));q?S.own[code]=q:delete S.own[code];
     const statusFits=n=>{const filter=S.f.checklist.st;return !filter||(filter=='miss'?!n:filter=='has'?n>0:n>1)};
     if(S.f.checklist.by=='qty'||S.f.checklist.st&&statusFits(before)!==statusFits(q))draw('checklist');else setOwnedUI(code,q);
@@ -377,12 +389,12 @@ function boxInfo(b){
   $('#boxInfo').querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 function openBox(b,push=true){
-  const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.by='rar';f.dir='asc';f.n=60;
+  const f=S.f.boxcards,el=$('[data-view=boxcards]');f.box=b;f.r='';f.q='';f.by='rar';f.dir='desc';f.n=60;
   if(push)history.pushState({lixie:true,page:'boxes',box:b},'',`#box/${encodeURIComponent(b)}`);
   el.querySelector('[data-k=q]').value='';
   el.querySelector('[data-k=r]').innerHTML=rarOpts(rarsOf(b),'');
   const bs=el.querySelector('[data-k=box]');bs.value=b;bs.hidden=true;
-  $('#boxList').hidden=true;$('#boxDetail').hidden=false;$('#boxes').classList.add('box-detail-open');boxInfo(b);draw('boxcards');scrollTo(0,0);
+  $('#boxList').hidden=true;$('#boxDetail').hidden=false;$('#boxes').classList.remove('box-search-active');$('#boxes').classList.add('box-detail-open');boxInfo(b);draw('boxcards');scrollTo(0,0);
 }
 $('#boxList').onclick=e=>{if(e.target.closest('[data-act],[data-bulk],label'))return;const t=e.target.closest('[data-box]');if(t)openBox(t.dataset.box)};
 $('#boxBack').onclick=()=>{if(history.state?.lixie&&history.state.box)history.back();else go('boxes')};
@@ -1230,10 +1242,11 @@ async function editBox(b){
 function showPage(p,scroll=true){
   if(p==='divisoes'&&(!S.user||S.user.anon)){p='conta';toast('Entre ou crie uma conta para ver as divisões.')}
   const page=document.getElementById(p);if(!page)return;
-  S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=false;$('#boxes').classList.remove('box-detail-open');
+  const searchActive=Boolean(S.f.boxsearch&&(S.f.boxsearch.q.trim()||S.f.boxsearch.r));
+  S.f.boxcards.box='';$('#boxDetail').hidden=true;$('#boxList').hidden=searchActive;$('#boxes').classList.remove('box-detail-open');$('#boxes').classList.toggle('box-search-active',searchActive);
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x===page));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page==p));
-  if(p=='boxes'&&scroll)scrollTo(0,0);if(p=='perguntas'&&db)qa();if(p=='checklist'&&db)draw('checklist');if(p=='desejos')draw('desejos');if(p==='loja')drawStore();if(p==='divisoes')drawDivisions();if(p==='autenticidade')drawGuide();if(p==='conta'&&S.admin)users();
+  if(p=='boxes'){if(searchActive)draw('boxsearch');if(scroll)scrollTo(0,0)}if(p=='perguntas'&&db)qa();if(p=='checklist'&&db)draw('checklist');if(p=='desejos')draw('desejos');if(p==='loja')drawStore();if(p==='divisoes')drawDivisions();if(p==='autenticidade')drawGuide();if(p==='conta'&&S.admin)users();
 }
 function go(p){
   const active=document.querySelector('.page.active')?.id;
@@ -1333,6 +1346,7 @@ if(FIREBASE.apiKey){
   A.onAuthStateChanged(auth,async x=>{
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();S.wishKnown=new Set();S.wishLoaded=false;S.wishLoadPromise=null;wishCacheAt.clear();wishPending.clear();S.hearts={};S.heartCountsLoaded=new Set();heartCacheAt.clear();heartPending.clear();
     if(S.f.boxcards?.by==='hearts')S.f.boxcards.by='rar';
+    if(S.f.boxsearch?.by==='hearts')S.f.boxsearch.by='rar';
     if(!x){account();redraw();refreshAdmin();A.signInAnonymously(auth).catch(()=>toast('Ative o login Anônimo no Firebase.'));return}
     {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
       if(!anon&&(await F.getDoc(F.doc(db,'banidos',x.uid))).exists()){toast('Esta conta está bloqueada.');return A.signOut(auth)}

@@ -38,6 +38,18 @@ window.BOX_INFO = {
       { pacotes: 13, total: 18, composicao: '2R + 1SR + 1HR + 1SSR/UR/ZR' },
       { pacotes: 5, total: 18, composicao: '2R + 1SR + 1HR + 1LSR/SGR/SC/◇ZR' }
     ] },
+  'Starter Booster Pack': { cartas: 5, pullMode: 'divisao',
+    nota: 'Pool oficial Friendships Begin (Bonus Pack): 68 tipos em 9 raridades (C, U, SR, SPR, ER, GR, CR, ※ER, ※RR). Proporções oficiais (Kayou): 2/3 pacotes com 2C + 1U/SPR + 1ER/※ER + 1SR; 1/3 com 2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR. Não possui ※GR, ※CR nem ※SPR.',
+    pullSets: [
+      { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
+      { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
+    ] },
+  'Fantasy Wonderland Box': { pacotes: 20, cartas: 5, pullMode: 'divisao',
+    nota: 'Proporções do fabricante: 6/20 pacotes com 2C + 2U/SPR + 1ER; 14/20 com 2C + 1U/SPR + 1SR/RR/GR/CR/GR※/SPR※/CR※/RR※ + 1ER/ER※.',
+    pullSets: [
+      { pacotes: 6, total: 20, composicao: '2C + 2U/SPR + 1ER' },
+      { pacotes: 14, total: 20, composicao: '2C + 1U/SPR + 1SR/RR/GR/CR/GR※/SPR※/CR※/RR※ + 1ER/ER※' }
+    ] },
   'Princess Coronation Box': { pacotes: 20, cartas: 5, pullMode: 'divisao',
     nota: 'Proporções do fabricante: 6/20 pacotes com 3C + 2U/SPR; 14/20 com 2C + 1U/SPR + 1U/SPR/SR/RR/GR/CR/※GR/※SPR/※CR/※RR + 1C/ER/※ER.',
     pullSets: [

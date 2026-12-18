@@ -719,6 +719,24 @@
     #boxes.box-detail-open > .welcome-editor-bar,
     #boxes.box-detail-open > .welcome-card,
     #boxes.box-detail-open > .blocos { display:none!important; }
+    #boxGlobalSearch { margin-bottom:18px; }
+    .toolbar.box-search-toolbar { grid-template-columns:minmax(190px,1fr) minmax(140px,190px) auto; align-items:center; }
+    .box-search-clear { width:auto; height:44px; padding:0 14px; font-size:13px; white-space:nowrap; }
+    .box-search-clear[hidden],.box-search-results[hidden] { display:none!important; }
+    .box-search-results .chips.tools:not(:empty) { margin-top:8px; }
+    .box-search-empty { grid-column:1 / -1; margin:12px 0; }
+    #boxes.box-detail-open > #boxGlobalSearch { display:none!important; }
+    #boxes.box-search-active > .welcome-editor-bar,
+    #boxes.box-search-active > .welcome-card { display:none!important; }
+    @media (max-width:800px) {
+      .toolbar.box-search-toolbar { display:flex; flex-wrap:wrap; }
+      .toolbar.box-search-toolbar > input { flex:1 1 100%; }
+      .toolbar.box-search-toolbar > select { flex:1 1 0; min-width:0; }
+      .toolbar.box-search-toolbar > .box-search-clear { flex:0 0 auto; }
+    }
+    @media (max-width:560px) {
+      .box-search-clear { height:46px; }
+    }
     .txt-format-options { display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); font-size:13px; }
     .txt-format-options label { display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
     .txt-format-options .txt-color-option { gap:9px; font-weight:650; }
@@ -837,6 +855,7 @@
 
     <main>
       <section class="page active" id="boxes"><div class="welcome-editor-bar" id="welcomeEditorBar" hidden><button class="soft-button" type="button" data-act="welcome-edit">✏️ Editar banner</button><label class="soft-button">📷 Trocar imagem<input type="file" accept="image/*" data-welcome-image hidden></label><button class="soft-button" id="welcomeImageReset" type="button" data-act="welcome-image-reset" hidden>↺ Imagem original</button><label class="welcome-visibility"><input id="welcomeVisibility" type="checkbox" checked><span class="visibility-track" aria-hidden="true"></span><span>Exibir para visitantes</span></label><span class="welcome-hidden-note" id="welcomeHiddenNote" hidden>Oculto para visitantes; admins veem a prévia.</span></div><div class="welcome-card" id="welcomeCard"><div class="welcome-copy"><span class="welcome-kicker" id="welcomeKicker">✦ um cantinho mágico ✦</span><h2 id="welcomeTitle">Bem-vinda ao mundo das cartas!</h2><p id="welcomeDescription">Explore o catálogo, encontre suas favoritas e guarde cada descoberta.</p></div><img src="assets/trixie-portrait.png" alt="Trixie, a grande e poderosa, com sua capa mágica" class="welcome-trixie" id="welcomeImage"></div><div class="page-heading"><h2>Boxes</h2></div>
+        <div id="boxGlobalSearch" data-view="boxsearch"></div>
         <div id="boxList"></div>
         <div id="boxDetail" hidden>
           <button class="soft-button" id="boxBack" style="padding:9px 14px;font-size:13px">← Todas as boxes</button>
@@ -946,7 +965,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     })();
   </script>
-  <script src="config.js?v=20261213-theme-cleanup-1"></script><script src="catalog.js?v=20261217-adventure1-diamond-ar-1"></script><script src="boxes.js?v=20261217-starter-decks-full-1"></script><script type="module" src="app.js?v=20261217-printed-codes-1"></script>
+  <script src="config.js?v=20261213-theme-cleanup-1"></script><script src="catalog.js?v=20261218-bp-qy07-sd01-1"></script><script src="boxes.js?v=20261218-bp01-sd01-1"></script><script type="module" src="app.js?v=20261218-boxsearch-desc-1"></script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>console.warn('Service worker indisponível:',error)))</script>
 </body>
 </html>
