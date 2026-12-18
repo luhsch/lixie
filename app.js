@@ -45,12 +45,22 @@ const fx=k=>String(k).replace('HY06-PRT-','HY06-PTR-'), oldk=k=>String(k).replac
 const legacyStarterPhotoKey=k=>{const m=/^SD01-(RR|ER)0([1-6])$/.exec(String(k));if(!m)return k;return `SD01${String.fromCharCode(64+Number(m[2]))}-${m[1]}0${m[2]}`};
 const fotoKey=k=>S.fotos[k]?k:S.fotos[oldk(k)]?oldk(k):S.fotos[legacyStarterPhotoKey(k)]?legacyStarterPhotoKey(k):k;
 const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firestore */
-/* ordem das raridades, da mais comum para a mais rara (edite à vontade; as variantes ◇ ficam logo depois da base) */
-const RARITY_ORDER='N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'.split(' ');
-const rarRank=r=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),i=RARITY_ORDER.indexOf(b);if(b=='SC')return RARITY_ORDER.indexOf('ZR')+.25+(/[◇※]/.test(r)?.5:0);return (i<0?1000:i)+(b!=r?.5:0)};
+/* Ordem por linha conforme a sequência de raridades publicada pela WaifuCards. */
+const RARITY_ORDERS={
+  main:'R SR HR PTR SSR UR ZR LSR SGR SC CR YD DHK',
+  rainbow:'R SR TR TGR SSR UR MTR FR XR',
+  'fun moments':'N C U R SR HR SSR UR',
+  especial:'R SR HR SSR UR LSR SGR SC CR',
+  'decks & boxes':'C ER U SPR SR CR GR RR',
+  promo:'N C U R SR HR SSR UR PR',
+  fallback:'N ◇N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH'
+};
+const rarityOrderFor=boxName=>RARITY_ORDERS[String(meta[boxName]?.group||'').toLowerCase()]||RARITY_ORDERS.fallback;
+const rarRank=(r,boxName)=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),order=rarityOrderFor(boxName),i=order.split(' ').indexOf(b);return (i<0?1000:i)+(b!=r?.5:0)};
+
 const rarityLevel=r=>{const b=r.replace(/^[?◇※]+|[◇※]+$/g,''),i=RARITY_ORDER.indexOf(b);let n=i<0?2:i<=6?0:i<=10?1:i<=18?2:i<=33?3:4;return /[◇※]/.test(r)?Math.min(4,n+1):n};
 const pullOdds=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.');let m=/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(s);if(m)return Number(m[1])/Number(m[2]);m=/^(\d+(?:\.\d+)?)\s+(?:por|per)\s+(?:pacote|pack|box)/.exec(s);return m?Number(m[1]):null};
-const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a)-rarRank(b)||a.localeCompare(b));
+const rarsOf=box=>[...new Set(all.filter(c=>!box||c.boxes.includes(box)).map(c=>c.r))].sort((a,b)=>rarRank(a,box)-rarRank(b,box)||a.localeCompare(b));
 const rarOpts=(list,cur)=>'<option value="">Raridades</option>'+list.map(r=>`<option value="${esc(r)}"${r==cur?' selected':''}>${esc(r)}</option>`).join('');
 const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),wishKnown:new Set(),wishLoaded:false,wishLoadPromise:null,own:{},hearts:{},heartCountsLoaded:new Set(),prices:{},fotos:{},cache:{},imageEls:{},f:{},txt:window.__LIXIE_TEXT_CACHE__||{},boxes:{},names:{}};
 const PRICE_CACHE_TTL=5*60*1000,priceCacheAt=new Map(),pricePending=new Set();
@@ -159,7 +169,7 @@ function draw(v){
   if(v=='checklist'&&f.by=='price')f.by='rar';
   const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
   ord.innerHTML=`<button class="subtab active" data-t="by">Ordem: ${{rar:'Raridade',price:'Preço',date:'Data',qty:'Quantidade',hearts:'Corações'}[f.by]}</button><button class="subtab active" data-t="dir">${f.dir=='desc'?'↓ Decrescente':'↑ Crescente'}</button>`;
-  const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r)-rarRank(b.r):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r)-rarRank(b.r)};
+  const byPrice=(a,b)=>{const pa=price(a),pb=price(b);if(pa==null||pb==null)return pa==pb?rarRank(a.r,f.box)-rarRank(b.r,f.box):pa==null?1:-1;return (pa-pb)*dm||rarRank(a.r)-rarRank(b.r)};
   const byDate=(a,b)=>(a.d-b.d)*dm||(a.bi-b.bi)*dm||rarRank(a.r)-rarRank(b.r);
   const byQuantity=(a,b)=>((S.own[a.code]||0)-(S.own[b.code]||0))*dm||rarRank(a.r)-rarRank(b.r);
   const byHearts=(a,b)=>((S.hearts[id(a.code)]||0)-(S.hearts[id(b.code)]||0))*dm||rarRank(a.r)-rarRank(b.r);
@@ -378,7 +388,7 @@ const lbl=k=>esc(S.txt['lbl_'+k]??LBL[k]);
 function boxInfo(b){
   const I=boxInfoData(b), M=meta[b], got=I.pull||{}, sets=Array.isArray(I.pullSets)?I.pullSets:[], pullMode=I.pullMode||(sets.length?'divisao':'raridade'), cnt={}, ed=S.admin&&S.edit;
   all.forEach(c=>{if(c.boxes.includes(b))cnt[c.r]=(cnt[c.r]||0)+1});
-  const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>{const a=pullOdds(got[x]),c=pullOdds(got[y]);return a!=null&&c!=null&&a!==c?c-a:a!=null&&c==null?-1:a==null&&c!=null?1:rarRank(x)-rarRank(y)||x.localeCompare(y)});
+  const rs=[...new Set([...Object.keys(cnt),...Object.keys(got)])].sort((x,y)=>{const a=pullOdds(got[x]),c=pullOdds(got[y]);return a!=null&&c!=null&&a!==c?c-a:a!=null&&c==null?-1:a==null&&c!=null?1:rarRank(x,box)-rarRank(y,box)||x.localeCompare(y)});
   const val=v=>v==null||v===''?'—':esc(v);
   const showRarity=pullMode!=='divisao',showPackages=pullMode!=='raridade';
   const rarityTable=Object.keys(got).length?`<h4>Pull rate por raridade</h4><div class="table-wrap"><table class="pull-table"><thead><tr><th>${lbl('rar')}</th><th>${lbl('col')}</th><th>${lbl('cnt')}</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r)}</td><td>${val(got[r])}${ed?pen('pullset',`data-r="${esc(r)}"`)+(got[r]!=null?pen('pulldel',`data-r="${esc(r)}"`).replace('✏️','🗑'):''):''}</td><td>${cnt[r]||'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Pull rate por raridade ainda não cadastrado para esta box.</p>';
