@@ -9,12 +9,42 @@ const TCA = 'Pull rate: checklist da comunidade Trading Card Archives (v4.4, ago
 const MOON = ' Cartas por pacote calculado a partir do pull rate (3 R + 1 HR/PTR + 1 SR + 1 carta rara).';
 
 window.BOX_INFO = {
-  'Twilight Sparkle Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Inclui 3 boosters aleatórios de 5 cartas; o pool Friendships Begin Bonus Pack tem 68 tipos possíveis.' },
-  'Fluttershy Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Inclui 3 boosters aleatórios de 5 cartas; o pool Friendships Begin Bonus Pack tem 68 tipos possíveis.' },
-  'Pinkie Pie Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Inclui 3 boosters aleatórios de 5 cartas; o pool Friendships Begin Bonus Pack tem 68 tipos possíveis.' },
-  'Apple Jack Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Inclui 3 boosters aleatórios de 5 cartas; o pool Friendships Begin Bonus Pack tem 68 tipos possíveis.' },
-  'Rainbow Dash Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Inclui 3 boosters aleatórios de 5 cartas; o pool Friendships Begin Bonus Pack tem 68 tipos possíveis.' },
-  'Rarity Starter Deck': { pacotes: 3, cartas: 5, nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Inclui 3 boosters aleatórios de 5 cartas; o pool Friendships Begin Bonus Pack tem 68 tipos possíveis.' },
+  'Twilight Sparkle Starter Deck': { pacotes: 3, cartas: 5, pullMode: 'ambos', nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Os pull rates abaixo se aplicam aos 3 boosters aleatórios de 5 cartas do pool Friendships Begin Bonus Pack; não às cartas fixas do deck. Fonte da composição: KAYOU (kayouofficial.com); taxas por raridade estimadas a partir dos slots e da contagem de tipos por raridade (PonyRec / CottierTCG).',
+    pull: { C: '2 por pacote', U: '~0,41 por pacote (estim.)', SPR: '~0,59 por pacote (estim.)', ER: '~0,33 por pacote (estim.)', '※ER': '~0,67 por pacote (estim.)', SR: '~0,75 por pacote (estim.)', GR: '~0,08 por pacote (estim.)', CR: '~0,08 por pacote (estim.)', '※RR': '~0,08 por pacote (estim.)' },
+    pullSets: [
+      { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
+      { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
+    ] },
+  'Fluttershy Starter Deck': { pacotes: 3, cartas: 5, pullMode: 'ambos', nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Os pull rates abaixo se aplicam aos 3 boosters aleatórios de 5 cartas do pool Friendships Begin Bonus Pack; não às cartas fixas do deck. Fonte da composição: KAYOU (kayouofficial.com); taxas por raridade estimadas a partir dos slots e da contagem de tipos por raridade (PonyRec / CottierTCG).',
+    pull: { C: '2 por pacote', U: '~0,41 por pacote (estim.)', SPR: '~0,59 por pacote (estim.)', ER: '~0,33 por pacote (estim.)', '※ER': '~0,67 por pacote (estim.)', SR: '~0,75 por pacote (estim.)', GR: '~0,08 por pacote (estim.)', CR: '~0,08 por pacote (estim.)', '※RR': '~0,08 por pacote (estim.)' },
+    pullSets: [
+      { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
+      { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
+    ] },
+  'Pinkie Pie Starter Deck': { pacotes: 3, cartas: 5, pullMode: 'ambos', nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Os pull rates abaixo se aplicam aos 3 boosters aleatórios de 5 cartas do pool Friendships Begin Bonus Pack; não às cartas fixas do deck. Fonte da composição: KAYOU (kayouofficial.com); taxas por raridade estimadas a partir dos slots e da contagem de tipos por raridade (PonyRec / CottierTCG).',
+    pull: { C: '2 por pacote', U: '~0,41 por pacote (estim.)', SPR: '~0,59 por pacote (estim.)', ER: '~0,33 por pacote (estim.)', '※ER': '~0,67 por pacote (estim.)', SR: '~0,75 por pacote (estim.)', GR: '~0,08 por pacote (estim.)', CR: '~0,08 por pacote (estim.)', '※RR': '~0,08 por pacote (estim.)' },
+    pullSets: [
+      { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
+      { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
+    ] },
+  'Apple Jack Starter Deck': { pacotes: 3, cartas: 5, pullMode: 'ambos', nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Os pull rates abaixo se aplicam aos 3 boosters aleatórios de 5 cartas do pool Friendships Begin Bonus Pack; não às cartas fixas do deck. Fonte da composição: KAYOU (kayouofficial.com); taxas por raridade estimadas a partir dos slots e da contagem de tipos por raridade (PonyRec / CottierTCG).',
+    pull: { C: '2 por pacote', U: '~0,41 por pacote (estim.)', SPR: '~0,59 por pacote (estim.)', ER: '~0,33 por pacote (estim.)', '※ER': '~0,67 por pacote (estim.)', SR: '~0,75 por pacote (estim.)', GR: '~0,08 por pacote (estim.)', CR: '~0,08 por pacote (estim.)', '※RR': '~0,08 por pacote (estim.)' },
+    pullSets: [
+      { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
+      { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
+    ] },
+  'Rainbow Dash Starter Deck': { pacotes: 3, cartas: 5, pullMode: 'ambos', nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Os pull rates abaixo se aplicam aos 3 boosters aleatórios de 5 cartas do pool Friendships Begin Bonus Pack; não às cartas fixas do deck. Fonte da composição: KAYOU (kayouofficial.com); taxas por raridade estimadas a partir dos slots e da contagem de tipos por raridade (PonyRec / CottierTCG).',
+    pull: { C: '2 por pacote', U: '~0,41 por pacote (estim.)', SPR: '~0,59 por pacote (estim.)', ER: '~0,33 por pacote (estim.)', '※ER': '~0,67 por pacote (estim.)', SR: '~0,75 por pacote (estim.)', GR: '~0,08 por pacote (estim.)', CR: '~0,08 por pacote (estim.)', '※RR': '~0,08 por pacote (estim.)' },
+    pullSets: [
+      { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
+      { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
+    ] },
+  'Rarity Starter Deck': { pacotes: 3, cartas: 5, pullMode: 'ambos', nota: 'Deck fixo com 70 cartas físicas (50 do deck principal, 15 cópias da cena, 4 histórias e 1 personagem principal). São 21 tipos de carta, com cópias repetidas. Os pull rates abaixo se aplicam aos 3 boosters aleatórios de 5 cartas do pool Friendships Begin Bonus Pack; não às cartas fixas do deck. Fonte da composição: KAYOU (kayouofficial.com); taxas por raridade estimadas a partir dos slots e da contagem de tipos por raridade (PonyRec / CottierTCG).',
+    pull: { C: '2 por pacote', U: '~0,41 por pacote (estim.)', SPR: '~0,59 por pacote (estim.)', ER: '~0,33 por pacote (estim.)', '※ER': '~0,67 por pacote (estim.)', SR: '~0,75 por pacote (estim.)', GR: '~0,08 por pacote (estim.)', CR: '~0,08 por pacote (estim.)', '※RR': '~0,08 por pacote (estim.)' },
+    pullSets: [
+      { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
+      { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
+    ] },
   'Moon Edition Box 1': { cartas: 6, nota: TCA + MOON,
     pull: { R: '3 por pacote', HR: '1 por pacote', SR: '1 por pacote', SSR: '1:2', UR: '1:4', LSR: '1:5', SGR: '1:20' } },
   'Moon Edition Box 2': { cartas: 6, nota: TCA + MOON + ' Taxas atribuídas pela ordem das raridades (a fonte veio embaralhada).',
@@ -38,8 +68,9 @@ window.BOX_INFO = {
       { pacotes: 13, total: 18, composicao: '2R + 1SR + 1HR + 1SSR/UR/ZR' },
       { pacotes: 5, total: 18, composicao: '2R + 1SR + 1HR + 1LSR/SGR/SC/◇ZR' }
     ] },
-  'Starter Booster Pack': { cartas: 5, pullMode: 'divisao',
-    nota: 'Pool oficial Friendships Begin (Bonus Pack): 68 tipos em 9 raridades (C, U, SR, SPR, ER, GR, CR, ※ER, ※RR). Proporções oficiais (Kayou): 2/3 pacotes com 2C + 1U/SPR + 1ER/※ER + 1SR; 1/3 com 2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR. Não possui ※GR, ※CR nem ※SPR.',
+  'Starter Booster Pack': { cartas: 5, pullMode: 'ambos',
+    nota: 'Pool oficial Friendships Begin (Bonus Pack): 68 tipos em 9 raridades (C, U, SR, SPR, ER, GR, CR, ※ER, ※RR). Proporções de pacote: KAYOU. Taxas por raridade estimadas por pacote, com divisão uniforme entre os tipos listados nos slots compartilhados; médias aproximadas, não garantia. Não possui ※GR, ※CR nem ※SPR. Fontes: KAYOU (kayouofficial.com), PonyRec e CottierTCG.',
+    pull: { C: '2 por pacote', U: '~0,41 por pacote (estim.)', SPR: '~0,59 por pacote (estim.)', ER: '~0,33 por pacote (estim.)', '※ER': '~0,67 por pacote (estim.)', SR: '~0,75 por pacote (estim.)', GR: '~0,08 por pacote (estim.)', CR: '~0,08 por pacote (estim.)', '※RR': '~0,08 por pacote (estim.)' },
     pullSets: [
       { pacotes: 2, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR' },
       { pacotes: 1, total: 3, composicao: '2C + 1U/SPR + 1ER/※ER + 1SR/GR/CR/※RR' }
@@ -50,11 +81,20 @@ window.BOX_INFO = {
       { pacotes: 6, total: 20, composicao: '2C + 2U/SPR + 1ER' },
       { pacotes: 14, total: 20, composicao: '2C + 1U/SPR + 1SR/RR/GR/CR/GR※/SPR※/CR※/RR※ + 1ER/ER※' }
     ] },
-  'Princess Coronation Box': { pacotes: 20, cartas: 5, pullMode: 'divisao',
-    nota: 'Proporções do fabricante: 6/20 pacotes com 3C + 2U/SPR; 14/20 com 2C + 1U/SPR + 1U/SPR/SR/RR/GR/CR/※GR/※SPR/※CR/※RR + 1C/ER/※ER.',
+  'Princess Coronation Box': { pacotes: 20, cartas: 5, pullMode: 'ambos',
+    nota: 'Composição oficial KAYOU: 6/20 pacotes com 3C + 2U/SPR; 14/20 com 2C + 1U/SPR + 1 slot U/SPR/SR/RR/GR/CR/※GR/※SPR/※CR/※RR + 1 slot C/ER/※ER. Taxas por raridade estimadas pela divisão uniforme entre os tipos elegíveis de cada slot (card pool BP05, PonyRec/Kura Kira); KAYOU não publica odds individuais por raridade. Fontes: KAYOU (kayouofficial.com), PonyRec e Kura Kira.',
+    pull: { C: '~2,75 por pacote (estim.)', U: '~0,61 por pacote (estim.)', SPR: '~0,95 por pacote (estim.)', SR: '~0,08 por pacote (estim.)', RR: '~0,03 por pacote (estim.)', GR: '~0,07 por pacote (estim.)', CR: '~0,07 por pacote (estim.)', '※GR': '~0,03 por pacote (estim.)', '※SPR': '~0,06 por pacote (estim.)', '※CR': '~0,07 por pacote (estim.)', '※RR': '~0,03 por pacote (estim.)', ER: '~0,08 por pacote (estim.)', '※ER': '~0,17 por pacote (estim.)' },
     pullSets: [
       { pacotes: 6, total: 20, composicao: '3C + 2U/SPR' },
       { pacotes: 14, total: 20, composicao: '2C + 1U/SPR + 1U/SPR/SR/RR/GR/CR/※GR/※SPR/※CR/※RR + 1C/ER/※ER' }
+    ] },
+
+  'Dispel Cold Box': { pacotes: 20, cartas: 5, pullMode: 'ambos',
+    nota: 'Composição oficial KAYOU: 6/20 pacotes com 1C + 1C/TK + 2U/SPR + 1ER; 14/20 com 2C + 1U/SPR + 1 slot U/SPR/SR/GR/CR/※SPR/※GR/RR/※RR/※CR + 1 slot ER/※ER. Taxas por raridade estimadas pela divisão uniforme entre os tipos elegíveis de cada slot (card pool BP04); KAYOU publica o padrão de pacote, mas não odds individuais por raridade. Fontes: KAYOU (kayouofficial.com), PonyRec e CottierTCG.',
+    pull: { C: '~1,74 por pacote (estim.)', TK: '~0,01 por pacote (estim.)', U: '~0,61 por pacote (estim.)', SPR: '~0,95 por pacote (estim.)', SR: '~0,08 por pacote (estim.)', GR: '~0,07 por pacote (estim.)', CR: '~0,07 por pacote (estim.)', '※SPR': '~0,06 por pacote (estim.)', '※GR': '~0,03 por pacote (estim.)', RR: '~0,03 por pacote (estim.)', '※RR': '~0,03 por pacote (estim.)', '※CR': '~0,07 por pacote (estim.)', ER: '~0,53 por pacote (estim.)', '※ER': '~0,47 por pacote (estim.)' },
+    pullSets: [
+      { pacotes: 6, total: 20, composicao: '1C + 1C/TK + 2U/SPR + 1ER' },
+      { pacotes: 14, total: 20, composicao: '2C + 1U/SPR + 1U/SPR/SR/GR/CR/※SPR/※GR/RR/※RR/※CR + 1ER/※ER' }
     ] },
 
   'Rainbow Box 1': { nota: TCA,
