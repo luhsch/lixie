@@ -3,7 +3,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');setT
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'');
 const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const id=c=>encodeURIComponent(c);
-const printedCode=c=>String(c).replace(/-day$/,'+').replace(/-night$/,'-');
+const printedCode=c=>String(c).replace(/-day$/,'+').replace(/-night$/,'-').replace(/^(※?BP03-ER\\d{2})-[ABC]$/,'$1+').replace(/^(※?BP03-ER\\d{2})-[ABC]2$/,'$1-');
 const waifuCardImage=code=>{const m=/^QY10-(.+)$/.exec(String(code));return m?`https://waifucards.ru/img/cards/MLP-T2W10/${encodeURIComponent(m[1])}.webp`:null};
 const RAW=window.RAW||'';
 const FIREBASE=window.FIREBASE||{apiKey:''};
