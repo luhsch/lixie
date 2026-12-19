@@ -508,7 +508,8 @@ async function findUsers(q){
   if(!q){out.innerHTML='';return}
   out.innerHTML='<p>Buscando…</p>';
   try{
-    const [s,b]=await Promise.all([F.getDocs(F.query(F.collection(db,'usuarios'),F.where('nome','>=',q),F.where('nome','<=',q+'\uf8ff'),F.limit(10))),F.getDocs(F.collection(db,'banidos'))]);
+    const s=await F.getDocs(F.query(F.collection(db,'usuarios'),F.where('nome','>=',q),F.where('nome','<=',q+'\uf8ff'),F.limit(10)));
+    const ids=s.docs.map(d=>d.id),b=ids.length?await F.getDocs(F.query(F.collection(db,'banidos'),F.where(F.documentId(),'in',ids))):{docs:[]};
     const ban=new Set(b.docs.map(d=>d.id));
     out.innerHTML=s.docs.map(d=>{const u=d.data(),me=d.id==S.user.uid,bn=ban.has(d.id);
       return `<div class="user-row" data-uid="${esc(d.id)}" data-loja="${u.loja?1:0}" data-ban="${bn?1:0}"><b>${esc(u.nome)}</b>${bn?' <span class="tag bad">banido</span>':''}${u.loja?' <span class="tag">na loja</span>':''}${me?' <span class="tag">você</span>':''}
