@@ -154,7 +154,7 @@ function setup(v){
   const body=`<div class="chips order"></div><div class="chips tools"></div><div class="results-bar"></div><div class="card-grid"></div><div class="pagination"><button>Carregar mais</button><span class="page-count"></span></div>`;
   el.innerHTML=isBoxSearch
     ?`<div class="toolbar box-search-toolbar"><input class="control" data-k="q" placeholder="Pesquisar código ou personagem em todas as boxes" aria-label="Pesquisar cartas por código ou personagem"><select class="control" data-k="r" aria-label="Filtrar por raridade">${rarOpts(rarsOf(''),'')}</select><button type="button" class="soft-button box-search-clear" data-act="boxsearch-clear" hidden>Limpar</button></div><div class="box-search-results" hidden>${body}</div>`
-    :`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',boxes.map(b=>[b,boxDisplayName(b)]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>${body}`;
+    :`<div class="toolbar"><input class="control" data-k="q" placeholder="Código ou personagem">${sel('box','Todas as boxes',visibleBoxes().map(b=>[b,boxDisplayName(b)]))}<select class="control" data-k="r">${rarOpts(rarsOf(''),'')}</select>${v=='checklist'?sel('st','Todas',[['miss','Faltam'],['has','Tenho'],['dup','Repetidas']]):''}</div>${body}`;
   el.oninput=e=>{const k=e.target.dataset.k;if(!k)return;f[k]=e.target.value;f.n=60;
     if(k=='box'){const rs=rarsOf(f.box);if(!rs.includes(f.r))f.r='';el.querySelector('[data-k=r]').innerHTML=rarOpts(rs,f.r)}
     draw(v)};
@@ -179,9 +179,9 @@ function draw(v){
   el.querySelector('.tools').innerHTML=S.admin&&S.edit&&v!='desejos'?`<label class="soft-button">📷 Várias imagens<input type="file" multiple accept="image/*" data-bulk hidden></label>${v!='checklist'?'<button class="soft-button" data-act="bulkprice">💲 Preço por raridade</button>':''}`:'';
   if(v!='precos'&&v!='boxcards'&&!isBoxSearch&&!S.user){grid.innerHTML=`<p>${db?'Conectando…':'Configure o Firebase em config.js.'}</p>`;el.querySelector('.pagination').hidden=true;el.querySelector('.results-bar').textContent='';return}
   if(v==='desejos'&&el.closest('.page')?.classList.contains('active')&&S.user&&!S.wishLoaded){grid.innerHTML='<p class="muted">Carregando lista de desejos…</p>';el.querySelector('.pagination').hidden=true;void loadFullWishlist().then(()=>{if(el.closest('.page')?.classList.contains('active')&&S.wishLoaded)draw('desejos')});return}
-  const terms=norm(f.q).split(' ').filter(Boolean);
+  const terms=norm(f.q).split(' ').filter(Boolean),visibleBoxSet=new Set(visibleBoxes());
   let L=all.filter(c=>{const q=S.own[c.code]||0, text=norm(c.code+' '+c.n+' '+c.r);
-    return (v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
+    return c.boxes.some(b=>visibleBoxSet.has(b))&&(v!='desejos'||S.wish.has(c.code))&&(!f.box||c.boxes.includes(f.box))&&(!f.r||c.r==f.r)&&terms.every(t=>text.includes(t))
     &&(!f.st||(f.st=='miss'?!q:f.st=='has'?q>0:q>1))});
   if(v=='checklist'&&f.by=='price')f.by='rar';
   const dm=f.dir=='desc'?-1:1, ord=el.querySelector('.order');
@@ -349,7 +349,7 @@ document.addEventListener('click',async e=>{
   if(act=='export'){return exportar()}
   if(['txtedit','blocoadd','blocoedit','blocodel','blocomove'].includes(act))return textAct(b,act);
   if(act=='boxedit')return editBox(S.f.boxcards.box);
-  if(['boxfield','boxnota','boxdate','pullmode','pullset','pulldel','pulladd','pullsetadd','pullsetedit','pullsetdel','lblboxes'].includes(act))return boxAct(b,act);
+  if(['boxtoggle','boxfield','boxnota','boxdate','pullmode','pullset','pulldel','pulladd','pullsetadd','pullsetedit','pullsetdel','lblboxes'].includes(act))return boxAct(b,act);
   if(['grupoedit','rodapeedit','tabsedit'].includes(act))return miscAct(b,act);
   const code=b.closest('.card-item').dataset.code, k=id(code);
   try{
@@ -387,6 +387,7 @@ function boxInfoData(b){
   Object.entries(savedPull).forEach(([r,v])=>{if(v===null)delete pull[r]});hidden.forEach(r=>delete pull[r]);
   return {...defaults,...saved,...(defaults.pull||saved.pull?{pull}:{}),pullSets:Object.hasOwn(saved,'pullSets')?saved.pullSets:defaults.pullSets};
 }
+function visibleBoxes(){return boxes.filter(b=>!boxInfoData(b).hidden)}
 const GRUPOS={'Main':'Moon Edition','Rainbow':'Rainbow','Fun Moments':'Fun Moments','Especial':'Especiais','Decks & Boxes':'Decks e Boxes','Promo':'Promos'};
 const boxCount={};all.forEach(c=>c.boxes.forEach(b=>boxCount[b]=(boxCount[b]||0)+1));
 const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;logoIO.unobserve(e.target);
@@ -394,11 +395,11 @@ const logoIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersect
   try{if(S.fotos[k]&&!S.cache[k]&&db)S.cache[k]=(await F.getDoc(F.doc(db,'imagens',k))).data()?.img}catch{}
   const im=new Image();im.alt='';im.onload=()=>e.target.append(im);im.src=S.cache[k]||`img/${k}.png`}),{rootMargin:'100px'});
 function drawBoxes(){
-  const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit;
+  const el=$('#boxList');if(!el)return;const edit=S.admin&&S.edit,shown=boxes.filter(b=>!boxInfoData(b).hidden||edit);
   const tools=S.admin?`<div class="chips tools"><label class="soft-button">📷 Várias logos<input type="file" multiple accept="image/*" data-bulk hidden></label></div>`:'';
-  el.innerHTML=tools+[...new Set(boxes.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(S.txt['grupo_'+slug(g)]??(GRUPOS[g]||g))}${pen('grupoedit',`data-g="${esc(g)}"`)}</h3><div class="box-grid">`
-    +boxes.filter(b=>meta[b].group==g&&b!=='Adventure Trip Suitcase 2 Special Gift').map(b=>`<div class="box-tile" data-box="${esc(b)}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div class="box-name">${esc(boxDisplayName(b))}</div><div class="box-sub">${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxname" data-box="${esc(b)}">✏️ Nome</button> <button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`).join('')+'</div>').join('');
-  document.querySelectorAll('[data-k="box"] option').forEach(o=>{if(o.value)o.textContent=boxDisplayName(o.value)});
+  el.innerHTML=tools+[...new Set(shown.map(b=>meta[b].group))].map(g=>`<h3 class="box-group">${esc(S.txt['grupo_'+slug(g)]??(GRUPOS[g]||g))}${pen('grupoedit',`data-g="${esc(g)}"`)}</h3><div class="box-grid">`
+    +shown.filter(b=>meta[b].group==g).map(b=>{const hidden=!!boxInfoData(b).hidden;return `<div class="box-tile" data-box="${esc(b)}" style="${hidden?'opacity:.62':''}"><div class="box-logo" data-logo="${esc(boxKey(b))}"><span>${esc(boxDisplayName(b))}</span></div><div class="box-name">${esc(boxDisplayName(b))}</div><div class="box-sub">${hidden?'Oculta · ':''}${esc(meta[b].date)} · ${boxCount[b]||0} cartas</div>${edit?`<button class="soft-button" data-act="boxtoggle" data-box="${esc(b)}">${hidden?'👁️ Mostrar box':'🙈 Esconder box'}</button> <button class="soft-button" data-act="boxname" data-box="${esc(b)}">✏️ Nome</button> <button class="soft-button" data-act="boxlogo" data-key="${esc(boxKey(b))}">📷 Trocar logo</button>`:''}</div>`}).join('')+'</div>').join('');
+  document.querySelectorAll('[data-k="box"]').forEach(sel=>{const current=shown.some(b=>b===sel.value&&!boxInfoData(b).hidden)?sel.value:'';if(sel.value&&!current){const v=sel.closest('[data-view]')?.dataset.view;if(v&&S.f[v])S.f[v].box=''}const first=sel.options[0]?.textContent||'Todas as boxes';sel.innerHTML=`<option value="">${esc(first)}</option>${visibleBoxes().map(b=>`<option value="${esc(b)}">${esc(boxDisplayName(b))}</option>`).join('')}`;sel.value=current});
   el.querySelectorAll('[data-logo]').forEach(x=>logoIO.observe(x));
 }
 const LBL={pac:'pacotes por box',car:'cartas por pacote',dif:'cartas diferentes',pull:'Pull rate',rar:'Raridade',col:'Pull rate',cnt:'Cartas na box'};
@@ -1208,6 +1209,7 @@ async function boxAct(btn,act){
   const b=btn.dataset.box||S.f.boxcards.box;if(!S.admin||!db||!b)return;
   const I=boxInfoData(b);
   try{
+    if(act=='boxtoggle'){const hidden=!I.hidden;await patchBox(b,o=>{o.hidden=hidden});redraw();toast(hidden?'Box escondida.':'Box exibida.');return}
     if(act=='boxname'){const t=prompt('Nome da box — deixe vazio para voltar ao original',boxDisplayName(b));if(t===null)return;const name=t.trim();await patchBox(b,o=>{o.nome=name&&name!==b?name:undefined});toast('Nome da box atualizado.');return}
     if(act=='boxfield'){const f=btn.dataset.f,t=prompt(f=='pacotes'?'Pacotes por box':'Cartas por pacote',I[f]??'');if(t===null)return;const v=numOrText(t);await patchBox(b,o=>{o[f]=v})}
     else if(act=='boxnota'){const r=await textDlg({head:'Observações da box',body:I.nota||'',formatText:true,...(I.notaStyle||{}),hint:'Deixe vazio para apagar o texto.'});if(!r)return;await patchBox(b,o=>{o.nota=r.body;o.notaStyle=textFormatData(r)})}
