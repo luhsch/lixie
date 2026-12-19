@@ -196,7 +196,7 @@ function draw(v){
   const byHearts=(a,b)=>((S.hearts[id(a.code)]||0)-(S.hearts[id(b.code)]||0))*dm||rarRank(a.r,f.box)-rarRank(b.r,f.box);
   const by=f.by=='price'?byPrice:f.by=='date'?byDate:f.by=='qty'?byQuantity:f.by=='hearts'?byHearts:(a,b)=>(rarRank(a.r,f.box)-rarRank(b.r,f.box))*dm;
   L.sort(by);
-  el.querySelector('.results-bar').textContent=`${L.length} ${L.length==1?'carta':'cartas'}`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:isBoxSearch?' em todas as boxes':'');
+  el.querySelector('.results-bar').textContent=`${L.length} ${L.length==1?'carta':'cartas'}`+(v=='checklist'?` · você tem ${L.filter(c=>S.own[c.code]).length}`:isBoxSearch?' em todas as boxes':'')+(f.by==='price'&&f.n<L.length?' · preços ordenados entre as cartas carregadas; use “Carregar mais” para incluir outras':'');
   grid.innerHTML=L.slice(0,f.n).map(c=>{const q=S.own[c.code]||0, code=esc(c.code), printed=esc(printedCode(c.code)), p=price(c);
     return `<article class="card-item" data-code="${code}" data-owned="${v=='checklist'?(q?'true':'false'):'all'}" data-rarity="${esc(c.r)}" data-rarity-level="${rarityLevel(c.r)}"><div class="card-image" data-act="img">${printed}<span class="card-rarity card-rarity-overlay">${esc(c.r)}</span></div><div class="card-body">
     ${v!='checklist'?`<div class="card-top"><button class="heart ${S.wish.has(c.code)?'active':''}" data-act="heart" aria-pressed="${S.wish.has(c.code)}" aria-label="${S.wish.has(c.code)?'Remover da lista de desejos':'Adicionar à lista de desejos'}">${S.wish.has(c.code)?'♥':'♡'}</button></div>`:''}
@@ -214,8 +214,8 @@ function draw(v){
     else if(!image)io.observe(card);
   });
   if(v!=='checklist'&&el.closest('.page')?.classList.contains('active')&&(!isBoxSearch||$('#boxDetail').hidden)){
-    const visible=L.slice(0,f.n).map(c=>c.code),requested=f.by==='price'?L.map(c=>c.code):visible;
-    void loadCardPrices(requested);if(S.admin)void loadHeartCounts(f.by==='hearts'?L.map(c=>c.code):visible);if(S.user)void loadWishCards(visible);
+    const visible=L.slice(0,f.n).map(c=>c.code);
+    void loadCardPrices(visible);if(S.admin)void loadHeartCounts(f.by==='hearts'?L.map(c=>c.code):visible);if(S.user)void loadWishCards(visible);
   }
 }
 const redraw=()=>views.forEach(v=>{if(v=='boxcards'&&!S.f.boxcards.box)return;if(v=='boxsearch'&&!(S.f.boxsearch?.q?.trim()||S.f.boxsearch?.r))return;draw(v)});
