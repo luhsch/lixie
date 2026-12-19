@@ -215,7 +215,7 @@ function draw(v){
   });
   if(v!=='checklist'&&el.closest('.page')?.classList.contains('active')&&(!isBoxSearch||$('#boxDetail').hidden)){
     const visible=L.slice(0,f.n).map(c=>c.code);
-    void loadCardPrices(visible);if(S.admin)void loadHeartCounts(f.by==='hearts'?L.map(c=>c.code):visible);if(S.user)void loadWishCards(visible);
+    void loadCardPrices(visible);if(S.admin)void loadHeartCounts(visible);if(S.user)void loadWishCards(visible);
   }
 }
 const redraw=()=>views.forEach(v=>{if(v=='boxcards'&&!S.f.boxcards.box)return;if(v=='boxsearch'&&!(S.f.boxsearch?.q?.trim()||S.f.boxsearch?.r))return;draw(v)});
@@ -1349,14 +1349,15 @@ function restoreRoute(){
 }
 /* divisões de box: reserva confirmada, vagas atômicas e acompanhamento */
 const DIV_STAGE_LABELS={aguardando:'Aguardando envio',china:'Em transporte na China',brasil:'Em transporte no Brasil',organizador:'Chegou à casa do organizador',compradores:'Enviado aos compradores'};
-let divisionRows=[];
+let divisionRows=[],divisionCacheAt=0,divisionCacheUid='',divisionCacheAdmin=false;
 let divisionExpiryTimer;
 let sharedDivisionId='';
 function divisionImage(key){return S.cache[key]||`img/${key}.png`}
-async function drawDivisions(){
+async function drawDivisions(force=false){
  const el=$('#divisionsContent');if(!el)return;
  if(!S.user||S.user.anon){el.innerHTML='<div class="empty-state"><div class="empty-inner"><h3>Acesse sua conta</h3><p>As divisões estão disponíveis apenas para pessoas com conta.</p><button class="primary-button" data-page="conta">Entrar ou criar conta</button></div></div>';return}
  if(!db){el.innerHTML='<p class="muted">Divisões temporariamente indisponíveis.</p>';return}
+ if(!force&&divisionCacheAt&&divisionCacheUid===S.user.uid&&divisionCacheAdmin===S.admin&&Date.now()-divisionCacheAt<30_000){renderDivisions();return}
  let adminForm=S.admin?`<form class="division-create account-card" id="divisionCreate"><h3>Criar divisão de box</h3><label>Box<select class="control" name="box" required><option value="">Selecione</option>${boxes.map(b=>`<option value="${esc(b)}">${esc(boxDisplayName(b))}</option>`).join('')}</select></label><div class="division-form-grid"><label>Preço por pacote (R$)<input class="control" name="preco" type="number" min="0.01" step="0.01" required></label><label>Pacotes para dividir<input class="control" name="total" type="number" min="1" max="999" step="1" required></label></div><div class="division-form-grid"><label>Nome do organizador<input class="control" name="organizador" maxlength="40" required></label><label>WhatsApp com DDI<input class="control" name="telefone" type="tel" placeholder="5511999999999" required></label></div><label>Prazo para pagamento<input class="control" name="prazo" type="datetime-local" required></label><button class="primary-button">Publicar divisão</button></form>`:'';
  if(S.admin)adminForm=adminForm.replace('</div><label>Prazo para pagamento','</div><div class="division-form-grid"><label>Cidade do organizador<input class="control" name="cidade" maxlength="60" required></label><label>Estado (UF)<input class="control" name="estado" maxlength="2" pattern="[A-Za-z]{2}" placeholder="SP" required></label></div><label>Prazo para pagamento');
  el.innerHTML=adminForm+'<div id="divisionList"><p class="muted">Carregando divisões…</p></div>';
@@ -1365,7 +1366,8 @@ async function drawDivisions(){
    const snap=await F.getDocs(F.query(F.collection(db,'divisoes'),F.orderBy('criado','desc')));
    divisionRows=await Promise.all(snap.docs.map(async d=>{const data=d.data(),ref=F.collection(db,'divisoes',d.id,'reservas');if(S.admin){const r=await F.getDocs(ref);return {id:d.id,...data,reservas:r.docs.map(x=>({id:x.id,...x.data()}))}}const mine=await F.getDoc(F.doc(db,'divisoes',d.id,'reservas',S.user.uid));return {id:d.id,...data,reservas:mine.exists()?[{id:mine.id,...mine.data()}]:[]}}));
    for(const d of divisionRows){const mine=d.reservas.find(r=>r.id===S.user.uid&&r.status==='aguardando_pagamento'&&r.prazo?.toDate()<=new Date());if(!mine)continue;try{await F.runTransaction(db,async tx=>{const p=F.doc(db,'divisoes',d.id),r=F.doc(db,'divisoes',d.id,'reservas',S.user.uid),[ps,rs]=await Promise.all([tx.get(p),tx.get(r)]);if(!ps.exists()||!rs.exists()||rs.data().status!=='aguardando_pagamento'||rs.data().prazo.toDate()>new Date())return;tx.update(p,{reservados:Math.max(0,(ps.data().reservados||0)-rs.data().qtd)});tx.update(r,{status:'expirada'})});d.reservados=Math.max(0,(d.reservados||0)-mine.qtd);mine.status='expirada'}catch(err){console.warn('Não foi possível encerrar a reserva vencida.',err)}}
-   clearTimeout(divisionExpiryTimer);const ownDeadlines=divisionRows.flatMap(d=>d.reservas.filter(r=>r.id===S.user.uid&&r.status==='aguardando_pagamento'&&r.prazo?.toDate()>new Date()).map(r=>r.prazo.toDate().getTime()));if(ownDeadlines.length)divisionExpiryTimer=setTimeout(drawDivisions,Math.min(2147480000,Math.max(1000,Math.min(...ownDeadlines)-Date.now()+1000)));
+   divisionCacheAt=Date.now();divisionCacheUid=S.user.uid;divisionCacheAdmin=S.admin;
+   clearTimeout(divisionExpiryTimer);const ownDeadlines=divisionRows.flatMap(d=>d.reservas.filter(r=>r.id===S.user.uid&&r.status==='aguardando_pagamento'&&r.prazo?.toDate()>new Date()).map(r=>r.prazo.toDate().getTime()));if(ownDeadlines.length)divisionExpiryTimer=setTimeout(()=>drawDivisions(true),Math.min(2147480000,Math.max(1000,Math.min(...ownDeadlines)-Date.now()+1000)));
    renderDivisions();
  }catch(err){console.error(err);$('#divisionList').innerHTML='<p class="muted">Não foi possível carregar as divisões.</p>'}
 }
@@ -1436,6 +1438,7 @@ if(FIREBASE.apiKey){
   F.onSnapshot(F.doc(db,'meta','textos'),s=>{if(!s.metadata.fromCache)recovered();if(s.metadata.fromCache&&window.__LIXIE_TEXT_CACHE__)return;S.txt=s.data()||{};cacheText();updateWelcome();drawTexts();drawBlocks();drawGuide()},outage);
   F.onSnapshot(F.doc(db,'meta','boxes'),s=>{if(!s.metadata.fromCache)recovered();S.boxes=s.data()||{};applyDates();drawBoxes();redraw();const b=S.f.boxcards.box;if(b&&!$('#boxDetail').hidden)boxInfo(b)},outage);
   A.onAuthStateChanged(auth,async x=>{
+    divisionCacheAt=0;divisionCacheUid='';divisionCacheAdmin=false;clearTimeout(divisionExpiryTimer);
     S.user=null;S.admin=S.edit=false;S.own={};S.wish=new Set();S.wishKnown=new Set();S.wishLoaded=false;S.wishLoadPromise=null;wishCacheAt.clear();wishPending.clear();S.hearts={};S.heartCountsLoaded=new Set();heartCacheAt.clear();heartPending.clear();
     if(S.f.boxcards?.by==='hearts')S.f.boxcards.by='rar';
     if(S.f.boxsearch?.by==='hearts')S.f.boxsearch.by='rar';
