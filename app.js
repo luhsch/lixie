@@ -1374,7 +1374,17 @@ function renderDivisions(){const out=$('#divisionList');if(!out)return;
  out.querySelectorAll('.division-title').forEach((title,i)=>{const d=divisionRows[i],local=document.createElement('p');local.className='division-location';local.textContent=d.cidade&&d.estado?`${d.cidade}, ${d.estado}`:'Local não informado';title.querySelector('div').append(local)});
  out.querySelectorAll('.division-stage').forEach(stage=>{const freight=document.createElement('p');freight.className='division-freight';freight.textContent='Atenção: o frete não está incluído no preço dos pacotes e será cobrado à parte.';stage.after(freight)});
 }
-async function shareDivisionLink(id){const url=new URL(location.href);url.hash=`division/${encodeURIComponent(id)}`;try{await navigator.clipboard.writeText(url.href);toast('Link da divisão copiado.')}catch{prompt('Copie o link da divisão:',url.href)}}
+async function shareDivisionLink(id){
+ const d=divisionRows.find(x=>x.id===id);if(!d)return;
+ const url=new URL(location.href);url.hash=`division/${encodeURIComponent(id)}`;
+ const available=Math.max(0,d.total-(d.reservados||0)),locationText=d.cidade&&d.estado?`${d.cidade}, ${d.estado}`:'Local não informado';
+ const title=`Divisão de ${boxDisplayName(d.box)} — Lixie`;
+ const text=`Divisão de ${boxDisplayName(d.box)} organizada por ${d.organizador}. Local: ${locationText}. ${available} pacote(s) disponível(is), ${money(d.preco/100)} por pacote. Prazo para pagamento: ${formatDivisionDate(d.prazo)}.`;
+ if(navigator.share){try{await navigator.share({title,text,url:url.href});return}catch(err){if(err?.name==='AbortError')return}}
+ const message=`${text}\n\nAcesse a divisão: ${url.href}`;
+ try{await navigator.clipboard.writeText(message);toast('Informações e link da divisão copiados.')}
+ catch{prompt('Copie as informações e o link da divisão:',message)}
+}
 function formatDivisionDate(t){if(!t?.toDate)return 'não definido';return t.toDate().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}
 async function createDivision(e){e.preventDefault();if(!S.admin)return;const f=e.currentTarget,d=Object.fromEntries(new FormData(f));const deadline=new Date(d.prazo),price=Math.round(Number(d.preco)*100),total=Number(d.total);
  const cidade=String(d.cidade||'').trim(),estado=String(d.estado||'').trim().toUpperCase();
