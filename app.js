@@ -214,8 +214,8 @@ function draw(v){
     else if(!image)io.observe(card);
   });
   if(v!=='checklist'&&el.closest('.page')?.classList.contains('active')&&(!isBoxSearch||$('#boxDetail').hidden)){
-    const requested=f.by==='price'?L.map(c=>c.code):L.slice(0,f.n).map(c=>c.code);
-    void loadCardPrices(requested);if(S.admin)void loadHeartCounts(f.by==='hearts'?L.map(c=>c.code):requested);if(S.user)void loadWishCards(L.slice(0,f.n).map(c=>c.code));
+    const visible=L.slice(0,f.n).map(c=>c.code),requested=f.by==='price'?L.map(c=>c.code):visible;
+    void loadCardPrices(requested);if(S.admin)void loadHeartCounts(f.by==='hearts'?L.map(c=>c.code):visible);if(S.user)void loadWishCards(visible);
   }
 }
 const redraw=()=>views.forEach(v=>{if(v=='boxcards'&&!S.f.boxcards.box)return;if(v=='boxsearch'&&!(S.f.boxsearch?.q?.trim()||S.f.boxsearch?.r))return;draw(v)});
