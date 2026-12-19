@@ -48,18 +48,22 @@ const nk=code=>id(code).replace(/\./g,'%2E'); /* chave do nome editado no Firest
 /* Ordem de raridades por linha conforme a sequência definida para cada box. */
 const RARITY_ORDERS={
   moon:'R SR HR SSR UR LSR SGR ZR SC ◇ZR',
+  moon6:'R PTR SR HR SSR UR LSR SGR ZR SC ◇ZR',
   rainbow:'R FR SR TR SSR MTR UR TGR USR XR',
   rainbow5:'BASE ST TR R FR SR SSR UR TGR USR XR',
   funMoments:'N R SR ◇N SSR UR UGR <CR ◇CR',
   adventureTrip:'MTR SSR SCR UR USR AR OR BP ◇AR SE',
   tcg:'C U SPR ER SR CR GR ※ER ※GR RR ※SPR ※CR ※RR',
+  dispelCold:'C TK U SPR ER SR CR GR ※ER ※GR RR ※SPR ※CR ※RR',
   equestriaGirls:'SF ZP YD DA SP',
   fallback:'N ◇N C U R FR ST BASE SR SF ER RR SSR SCR HR PTR MTR TR ZP L3 UR UGR USR TGR LSR YD L4 L4A L4B UR01 SPR SGR GR ZR SC CR XR AR OR BP SP DA L5 PR TPR K9PR K9 40TH TK PLD AP KS Ag Au DHK MT ZH CH SE'
 };
 const RARITY_ORDER=RARITY_ORDERS.fallback.split(' ');
 const rarityOrderFor=boxName=>{
   const name=String(boxName||'').toLowerCase();
+  if(name==='moon edition box 6')return RARITY_ORDERS.moon6;
   if(name.startsWith('moon edition box'))return RARITY_ORDERS.moon;
+  if(name.includes('dispel cold'))return RARITY_ORDERS.dispelCold;
   if(name.startsWith('rainbow pack series 5'))return RARITY_ORDERS.rainbow5;
   if(name.startsWith('rainbow box'))return RARITY_ORDERS.rainbow;
   if(name.startsWith('fun moments box'))return RARITY_ORDERS.funMoments;
