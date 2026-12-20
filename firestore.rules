@@ -128,7 +128,7 @@ service cloud.firestore {
   }
   match /colecoes/{u} { allow read: if eu(u); allow create, update: if eu(u) && !banido(); allow delete: if eu(u) || admin(); }
   match /banidos/{u} { allow get: if eu(u) || admin(); allow list: if admin(); allow write: if admin(); }
-  match /precos/{c} { allow read: if true; allow write: if admin(); }
+  match /precos/{c} { allow read, write: if admin(); }
   match /precos_pendentes/{c} { allow read, write: if admin(); }
   match /imagens/{c} { allow read: if true; allow write: if admin(); }
   match /meta/{d} { allow read: if true; allow write: if admin(); }
