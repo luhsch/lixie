@@ -583,7 +583,7 @@ async function drawStore(){
   if(logged)try{request=(await F.getDoc(F.doc(db,'solicitacoes_loja',S.user.uid))).data()||null}catch{}
   SHOP.request=request;
   if(SHOP.page==='seller'&&SHOP.sellerId)return drawShopSeller();
-  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor, carta ou box</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Código, box, personagem ou vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
+  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
   try{
     const [snap,orderSnap]=await Promise.all([F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true))),F.getDoc(F.doc(db,'meta','sellerOrder'))]);
     SHOP.sellerOrder=Array.isArray(orderSnap.data()?.uids)?orderSnap.data().uids:[];
@@ -603,19 +603,11 @@ function cacheShopOffers(uid,offers){
   SHOP.profileOffers[uid]=offers;SHOP.profileOfferTimes[uid]=Date.now();
   const row=SHOP.directoryRows.find(x=>x.p.uid===uid);if(row)row.offers=offers;
 }
-async function loadDirectoryOffers(){
-  await Promise.all(SHOP.profiles.map(p=>loadShopOffers(p.uid)));
-  SHOP.directoryRows=SHOP.profiles.map(p=>({p,offers:SHOP.profileOffers[p.uid]||[]}));
-}
 function renderShopDirectory(){
   const out=$('#shopSellers');if(!out)return;
   const q=norm(SHOP.sellerQuery);
-  if(q&&SHOP.profiles.some(p=>!shopOffersCached(p.uid))){const search=SHOP.sellerQuery;out.innerHTML='<p class="muted">Carregando cartas dos vendedores para pesquisar…</p>';void loadDirectoryOffers().then(()=>{if(SHOP.sellerQuery===search&&SHOP.page==='list')renderShopDirectory()});return}
-  const orderedRows=orderedShopRows(),rows=orderedRows.map(({p,offers})=>{
-    const matches=q?offers.filter(o=>Number(o.quantidade)>0&&Number(o.preco)>0&&(()=>{const c=shopCard(o.codigo),boxesOfCard=(c?.boxes||[]).flatMap(b=>[b,boxDisplayName(b)]);return [o.codigo,c?.n,...boxesOfCard].some(value=>norm(value||'').includes(q))})()):[];
-    return {p,offers,matches,nameMatch:!q||norm(p.nome||'').includes(q)};
-  }).filter(row=>row.nameMatch||row.matches.length>0);
-  out.innerHTML=rows.length?`${S.admin?'<p class="shop-admin-order-note">Admin: use as setas para mudar a ordem dos vendedores.</p>':''}<p class="shop-result-count">${rows.length} ${rows.length===1?'vendedor encontrado':'vendedores encontrados'}</p>${rows.map(({p,offers,matches})=>shopSellerCard(p,offers,matches)).join('')}`:SHOP.directoryRows.length?'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">⌕</div><h3>Nenhum resultado encontrado</h3><p>Tente outro código, personagem, nome de vendedor ou box.</p></div></div>':'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Ainda não há vendedores</h3><p>Quando os primeiros vendedores forem aprovados, os anúncios aparecerão aqui.</p></div></div>';
+  const orderedRows=orderedShopRows(),rows=orderedRows.filter(({p})=>!q||norm(p.nome||'').includes(q));
+  out.innerHTML=rows.length?`${S.admin?'<p class="shop-admin-order-note">Admin: use as setas para mudar a ordem dos vendedores.</p>':''}<p class="shop-result-count">${rows.length} ${rows.length===1?'vendedor encontrado':'vendedores encontrados'}</p>${rows.map(({p,offers})=>shopSellerCard(p,offers)).join('')}`:SHOP.directoryRows.length?'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">⌕</div><h3>Nenhum vendedor encontrado</h3><p>Tente outro nome de vendedor.</p></div></div>':'<div class="empty-state"><div class="empty-inner"><div class="empty-icon">✦</div><h3>Ainda não há vendedores</h3><p>Quando os primeiros vendedores forem aprovados, os anúncios aparecerão aqui.</p></div></div>';
 }
 function orderedShopRows(){
   const rank=new Map(SHOP.sellerOrder.map((uid,i)=>[uid,i]));
