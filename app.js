@@ -451,7 +451,7 @@ $('#boxBack').onclick=()=>{if(history.state?.lixie&&history.state.box)history.ba
 
 /* conta */
 function accountBoxProgressMarkup(){
-  return boxes.map(b=>{
+  return visibleBoxes().map(b=>{
     const total=boxCount[b]||0,owned=all.reduce((sum,c)=>sum+(c.boxes.includes(b)&&Number(S.own[fx(c.code)]||S.own[c.code]||0)>0?1:0),0),percent=total?Math.round(owned/total*100):0;
     return `<article class="account-box-progress"><div class="account-box-progress-head"><b>${esc(boxDisplayName(b))}</b><span>${percent}%</span></div><div class="account-box-progress-track" role="progressbar" aria-label="Progresso em ${esc(boxDisplayName(b))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div><p>${owned} de ${total} cartas</p></article>`;
   }).join('');
