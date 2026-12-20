@@ -583,7 +583,7 @@ async function drawStore(){
   if(logged)try{request=(await F.getDoc(F.doc(db,'solicitacoes_loja',S.user.uid))).data()||null}catch{}
   SHOP.request=request;
   if(SHOP.page==='seller'&&SHOP.sellerId)return drawShopSeller();
-  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
+  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
   try{
     const [snap,orderSnap]=await Promise.all([F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true))),F.getDoc(F.doc(db,'meta','sellerOrder'))]);
     SHOP.sellerOrder=Array.isArray(orderSnap.data()?.uids)?orderSnap.data().uids:[];
@@ -936,14 +936,14 @@ async function qa(){
   const el=$('#qa');if(!S.user){el.innerHTML='<p>Conectando…</p>';return}
   const s=await F.getDocs(F.query(F.collection(db,'perguntas'),F.orderBy('t','desc'),F.limit(50)));
   el.innerHTML=`<div class="question-layout">
-    <section class="question-compose-card"><span class="question-kicker">✦ Espaço da comunidade</span><h3>Tem uma dúvida?</h3><p class="question-intro">Pergunte sobre cartas, boxes ou coleções. A comunidade pode ajudar.</p>
+    <section class="question-compose-card"><span class="question-kicker">Espaço da comunidade</span><h3>Tem uma dúvida?</h3><p class="question-intro">Pergunte sobre cartas, boxes ou coleções. A comunidade pode ajudar.</p>
       ${S.user.anon?`<input class="control question-name" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:''}
-      <form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Escreva sua pergunta..."></textarea><button class="primary-button">✦ Publicar pergunta</button><p class="question-help">Você pode enviar uma pergunta por hora.</p></form>
+      <form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Escreva sua pergunta..."></textarea><button class="primary-button">Publicar pergunta</button><p class="question-help">Você pode enviar uma pergunta por hora.</p></form>
     </section>
-    <section class="question-list"><div class="question-list-head"><div><span class="question-kicker">✧ Conversas recentes</span><h3>Perguntas da comunidade</h3><p class="question-intro">Pesquise pelo assunto, personagem ou autor.</p></div><span class="question-count" id="questionCount">${s.size}</span></div>
+    <section class="question-list"><div class="question-list-head"><div><span class="question-kicker">Conversas recentes</span><h3>Perguntas da comunidade</h3><p class="question-intro">Pesquise pelo assunto, personagem ou autor.</p></div><span class="question-count" id="questionCount">${s.size}</span></div>
       <label class="question-search"><span aria-hidden="true">⌕</span><input class="control" id="questionSearch" type="search" placeholder="Buscar perguntas..." autocomplete="off"></label>
       <p class="question-no-results" id="questionNoResults" hidden>Nenhuma pergunta encontrada. Tente outro termo.</p>
-      <div class="question-rows" id="questionRows">${s.docs.map(d=>{const data=d.data(),search=norm(`${data.nome||''} ${data.texto||''}`);return `<article class="question-row" data-search="${esc(search)}"><div class="question-author"><span class="question-avatar" aria-hidden="true">${esc((data.nome||'A').slice(0,1).toUpperCase())}</span><h4>${esc(data.nome)}${data.adm?' <span class="question-admin">admin</span>':''}</h4></div><p class="question-text">${esc(data.texto)}</p><div class="question-actions"><button type="button" data-q="${d.id}" aria-expanded="false" aria-controls="thread-${d.id}">✧ Ver respostas e responder</button>${S.admin?`<button type="button" class="question-delete" data-act="del" data-id="${d.id}">Apagar</button>`:''}</div><div class="thread-content" id="thread-${d.id}"></div></article>`}).join('')}</div>
+      <div class="question-rows" id="questionRows">${s.docs.map(d=>{const data=d.data(),search=norm(`${data.nome||''} ${data.texto||''}`);return `<article class="question-row" data-search="${esc(search)}"><div class="question-author"><span class="question-avatar" aria-hidden="true">${esc((data.nome||'A').slice(0,1).toUpperCase())}</span><h4>${esc(data.nome)}${data.adm?' <span class="question-admin">admin</span>':''}</h4></div><p class="question-text">${esc(data.texto)}</p><div class="question-actions"><button type="button" data-q="${d.id}" aria-expanded="false" aria-controls="thread-${d.id}">Ver respostas e responder</button>${S.admin?`<button type="button" class="question-delete" data-act="del" data-id="${d.id}">Apagar</button>`:''}</div><div class="thread-content" id="thread-${d.id}"></div></article>`}).join('')}</div>
     </section>
   </div>`;
   if($('#qnome'))$('#qnome').oninput=e=>S.nome=e.target.value;
@@ -954,7 +954,7 @@ async function qa(){
   el.querySelectorAll('[data-q]').forEach(b=>{
     async function open(force=false){
     const box=b.closest('.question-row').querySelector('.thread-content');
-    if(!force&&box.dataset.loaded==='true'){box.replaceChildren();box.dataset.loaded='false';b.textContent='✧ Ver respostas e responder';b.setAttribute('aria-expanded','false');return}
+    if(!force&&box.dataset.loaded==='true'){box.replaceChildren();box.dataset.loaded='false';b.textContent='Ver respostas e responder';b.setAttribute('aria-expanded','false');return}
     const col=F.collection(db,'perguntas',b.dataset.q,'respostas');b.disabled=true;
     try{const r=await F.getDocs(F.query(col,F.orderBy('t')));
       box.innerHTML=r.docs.map(d=>`<div class="thread-entry"><b>${esc(d.data().nome)}${d.data().adm?' · admin':''}</b>: ${esc(d.data().texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>';
