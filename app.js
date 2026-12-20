@@ -583,7 +583,7 @@ async function drawStore(){
   if(logged)try{request=(await F.getDoc(F.doc(db,'solicitacoes_loja',S.user.uid))).data()||null}catch{}
   SHOP.request=request;
   if(SHOP.page==='seller'&&SHOP.sellerId)return drawShopSeller();
-  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
+  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
   try{
     const [snap,orderSnap]=await Promise.all([F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true))),F.getDoc(F.doc(db,'meta','sellerOrder'))]);
     SHOP.sellerOrder=Array.isArray(orderSnap.data()?.uids)?orderSnap.data().uids:[];
@@ -914,7 +914,7 @@ function openShopRequest(){
     const contact=d.querySelector('#srContact').value.trim();if(!validShopContact(contact))return toast('Informe um número de WhatsApp válido com DDD.');
     d.querySelector('#srSend').disabled=true;
     try{const ref=F.doc(db,'solicitacoes_loja',S.user.uid);await F.setDoc(ref,{uid:S.user.uid,nome:S.user.nome,contato,aceitaTroca:d.querySelector('#srTrade').value==='yes',apresentacao:d.querySelector('#srBio').value.trim(),status:'pendente',t:F.serverTimestamp()});d.close();toast('Solicitação enviada para análise.');drawStore()}
-    catch(err){console.error(err);d.querySelector('#srSend').disabled=false;toast('Não foi possível enviar a solicitação.')}
+    catch(err){console.error(err);d.querySelector('#srSend').disabled=false;const code=String(err?.code||'').replace('firestore/','');toast(code==='permission-denied'?'O Firebase bloqueou o envio. Verifique as regras da coleção solicitacoes_loja.':`Não foi possível enviar a solicitação${code?` (${code})`:''}.`)}
   };d.showModal();
 }
 async function approveShopRequest(uid,approve){
