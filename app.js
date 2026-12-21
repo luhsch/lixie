@@ -6,6 +6,7 @@ const id=c=>encodeURIComponent(c);
 const localToday=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 const validBirthDate=value=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));if(!m)return false;const y=Number(m[1]),month=Number(m[2]),day=Number(m[3]),d=new Date(Date.UTC(y,month-1,day));return d.getUTCFullYear()===y&&d.getUTCMonth()===month-1&&d.getUTCDate()===day&&String(value)<=localToday()};
 const hasMarketAccess=()=>{if(!S.user||S.user.anon||!validBirthDate(S.birthDate))return false;const [y,m,d]=S.birthDate.split('-').map(Number),now=new Date();let age=now.getFullYear()-y;if(now.getMonth()+1<m||now.getMonth()+1===m&&now.getDate()<d)age--;return age>=15};
+const validNick=value=>{const nick=String(value||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(nick))return false;const words=nick.split('_').filter(Boolean),blockedRoots=['nazi','hitler','nigga','nigger','kkk','fascis'],blockedWords=/^(puta|puto|putinha|putinhas|putaria|putarias|putao|putoes|merda|merdas|porra|porras|caralho|caralhos|foda|fodas|foder|fodase|fuck|fucker|fucking|shit|bitch|bitches|cunt|cunts)([0-9]+)?$/;return !words.some(w=>blockedRoots.some(root=>w.includes(root))||blockedWords.test(w))&&!blockedRoots.some(root=>words.join('').includes(root))&&!(words.length>1&&blockedWords.test(words.join('')))};
 const printedCode=c=>String(c).replace(/-day$/,'+').replace(/-night$/,'-').replace(/^(※?BP03-ER\d{2})-[ABC]$/,'$1+').replace(/^(※?BP03-ER\d{2})-[ABC]2$/,'$1-');
 const waifuCardImage=code=>{const m=/^QY10-(.+)$/.exec(String(code));return m?`https://waifucards.ru/img/cards/MLP-T2W10/${encodeURIComponent(m[1])}.webp`:null};
 const RAW=window.RAW||'';
@@ -472,7 +473,8 @@ function account(first=false){
     b.innerHTML='<p>Chame um admin no Discord e informe o seu usuário.</p>'+(L.map(x=>`<p>${x.id?`<a href="https://discord.com/users/${esc(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>`:esc(x.nome)}</p>`).join('')||'<p>Contato ainda não cadastrado.</p>')};
   el.querySelector('.soft-button').onclick=()=>account(!first);
   el.querySelector('form').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),u=d.u.trim().toLowerCase(),mail=u+'@lixie.local';
-    if(!/^[a-z0-9_]{3,20}$/.test(u))return toast('Usuário: 3 a 20 letras, números ou _');
+    if(!/^[a-z0-9_]{3,20}$/.test(u))return toast('Usuário: 3 a 20 letras, números ou _.');
+    if(first&&!validNick(u))return toast('Este usuário não pode ser usado.');
     if(first&&d.p!=d.p2)return toast('As senhas não são iguais');
     if(first&&!validBirthDate(d.nascimento))return toast('Confira a data de nascimento informada.');
     try{
@@ -1439,7 +1441,7 @@ if(FIREBASE.apiKey){
     {const anon=x.isAnonymous,nome=anon?'':x.email.split('@')[0],ref=F.doc(db,'usuarios',x.uid);
       if(!anon&&(await F.getDoc(F.doc(db,'banidos',x.uid))).exists()){toast('Esta conta está bloqueada.');return A.signOut(auth)}
       S.user={uid:x.uid,nome,anon};
-      if(!anon){if(!(await F.getDoc(ref)).exists())await F.setDoc(ref,{nome,loja:false});
+      if(!anon){const profile=await F.getDoc(ref);if(!profile.exists()){if(!validNick(nome)){toast('Este nome de usuário não pode ser usado.');return A.signOut(auth)}await F.setDoc(ref,{nome,loja:false})}
         S.admin=(await F.getDoc(F.doc(db,'admins',x.uid))).exists()}
       const collectionData=(await F.getDoc(F.doc(db,'colecoes',x.uid))).data()||{};S.birthDate=collectionData.nascimento||'';S.birthDateChanges=Math.max(0,Number(collectionData.nascimentoAlteracoes)||0);S.own=Object.fromEntries(Object.entries(collectionData.q||{}).map(([c,n])=>[fx(c),n]));
     }
