@@ -88,6 +88,7 @@ const PRICE_CACHE_TTL=5*60*1000,priceCacheAt=new Map(),pricePending=new Set();
 const heartCacheAt=new Map(),heartPending=new Set();
 const wishCacheAt=new Map(),wishPending=new Set();
 const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],profileOffers:{},profileOfferTimes:{},offerPending:new Map(),wantedLists:{},wantedTimes:{},wantedPending:new Map(),directoryFetchedAt:0};
+const SHOP_CACHE_TTL=30*60*1000;
 let shopDirectorySearchTimer;
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth;
@@ -575,7 +576,7 @@ async function drawStore(){
   if(!S.user||S.user.anon){el.innerHTML='<div class="empty-state"><div class="empty-inner"><h3>Acesse sua conta</h3><p>A Loja está disponível para pessoas com conta.</p><button class="primary-button" data-shop="account">Entrar ou criar conta</button></div></div>';return}
   if(SHOP.page==='seller'&&SHOP.sellerId)return drawShopSeller();
   el.innerHTML=`<div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
-  if(SHOP.directoryFetchedAt&&Date.now()-SHOP.directoryFetchedAt<30_000){renderShopDirectory();return}
+  if(SHOP.directoryFetchedAt&&Date.now()-SHOP.directoryFetchedAt<SHOP_CACHE_TTL){renderShopDirectory();return}
   try{
     const [snap,orderSnap]=await Promise.all([F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true))),F.getDoc(F.doc(db,'meta','sellerOrder'))]);
     SHOP.sellerOrder=Array.isArray(orderSnap.data()?.uids)?orderSnap.data().uids:[];
@@ -591,10 +592,10 @@ async function loadShopOffers(uid){
   const task=(async()=>{try{const snap=await F.getDocs(F.collection(db,'lojas',uid,'ofertas'));SHOP.profileOfferTimes[uid]=Date.now();return SHOP.profileOffers[uid]=snap.docs.map(d=>d.data())}catch(err){console.warn('Não foi possível carregar as ofertas deste vendedor.',err);SHOP.profileOfferTimes[uid]=Date.now();return SHOP.profileOffers[uid]=[]}finally{SHOP.offerPending.delete(uid)}})();
   SHOP.offerPending.set(uid,task);return task;
 }
-const shopOffersCached=uid=>Object.prototype.hasOwnProperty.call(SHOP.profileOffers,uid)&&Date.now()-(SHOP.profileOfferTimes[uid]||0)<PRICE_CACHE_TTL;
+const shopOffersCached=uid=>Object.prototype.hasOwnProperty.call(SHOP.profileOffers,uid)&&Date.now()-(SHOP.profileOfferTimes[uid]||0)<SHOP_CACHE_TTL;
 function cacheShopWanted(uid,items){SHOP.wantedLists[uid]=items;SHOP.wantedTimes[uid]=Date.now()}
 async function loadShopWanted(uid){
-  if(Object.prototype.hasOwnProperty.call(SHOP.wantedLists,uid)&&Date.now()-(SHOP.wantedTimes[uid]||0)<PRICE_CACHE_TTL)return SHOP.wantedLists[uid];
+  if(Object.prototype.hasOwnProperty.call(SHOP.wantedLists,uid)&&Date.now()-(SHOP.wantedTimes[uid]||0)<SHOP_CACHE_TTL)return SHOP.wantedLists[uid];
   if(SHOP.wantedPending.has(uid))return SHOP.wantedPending.get(uid);
   const task=(async()=>{try{const snap=await F.getDocs(F.collection(db,'lojas',uid,'quer')),items=snap.docs.map(d=>d.data());cacheShopWanted(uid,items);return items}catch(err){console.warn('Não foi possível carregar as cartas procuradas pelo vendedor.',err);throw err}finally{SHOP.wantedPending.delete(uid)}})();
   SHOP.wantedPending.set(uid,task);return task;
