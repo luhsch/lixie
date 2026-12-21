@@ -8,7 +8,10 @@ service cloud.firestore {
   function banido() { return logado() && exists(/databases/$(db)/documents/banidos/$(request.auth.uid)); }
   function meuNome() { return request.auth.token.email.split('@')[0]; }
   function nomePermitido(nome) {
-   return nome is string && nome.matches('(?i)^[a-z0-9_]{3,20}
+   return nome is string && nome.matches('(?i)^[a-z0-9_]{3,20}$')
+    && !nome.matches('(?i).*(nazi|hitler|nigga|nigger|kkk|fascis).*')
+    && !nome.matches('(?i).*(^|_)(puta|puto|putinha|putinhas|putaria|putarias|putao|putoes|merda|merdas|porra|porras|caralho|caralhos|foda|fodas|foder|fodase|fuck|fucker|fucking|shit|bitch|bitches|cunt|cunts)([0-9]+)?(_|$).*');
+  }
   function vendedor(u) {
    return (exists(/databases/$(db)/documents/usuarios/$(u)) && get(/databases/$(db)/documents/usuarios/$(u)).data.loja == true)
     || (exists(/databases/$(db)/documents/lojas/$(u)) && get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true);
