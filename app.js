@@ -87,7 +87,7 @@ const S={ob:new Set(),user:null,admin:false,edit:false,wish:new Set(),wishKnown:
 const PRICE_CACHE_TTL=5*60*1000,priceCacheAt=new Map(),pricePending=new Set();
 const heartCacheAt=new Map(),heartPending=new Set();
 const wishCacheAt=new Map(),wishPending=new Set();
-const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],request:null,profileOffers:{},profileOfferTimes:{},offerPending:new Map()};
+const SHOP={page:'list',sellerId:'',manage:false,mode:'Venda',step:'select',q:'',box:'',rarity:'',sellerQuery:'',directoryRows:[],sellerOrder:[],cart:{},have:{},want:{},offers:[],wantedCards:[],profiles:[],profile:null,pendingPhoto:'',pickedCodes:[],profileOffers:{},profileOfferTimes:{},offerPending:new Map(),wantedLists:{},wantedTimes:{},wantedPending:new Map(),directoryFetchedAt:0};
 let shopDirectorySearchTimer;
 const cacheText=()=>{window.__LIXIE_TEXT_CACHE__=S.txt;try{localStorage.setItem('lixie-text-cache-v1',JSON.stringify(S.txt))}catch{}};
 let F,A,db,auth;
@@ -458,7 +458,7 @@ function accountBoxProgressMarkup(){
 }
 function refreshAccountBoxProgress(){const el=$('#accountBoxProgress');if(el)el.innerHTML=accountBoxProgressMarkup()}
 function account(first=false){
-  const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';$('#divisoesTab').hidden=!logged;
+  const el=$('#account');const logged=S.user&&!S.user.anon;$('#accountTab').textContent=logged?S.user.nome:'Entrar';$('#divisoesTab').hidden=!logged;$('#lojaTab').hidden=!logged;
   if(!db){el.innerHTML='<p role="status" aria-live="polite">Carregando, aguarde…</p>';return}
   if(logged){const authProviders=auth?.currentUser?.providerData?.map(p=>p.providerId)||[],canRemovePassword=S.admin&&authProviders.includes('google.com')&&authProviders.includes('password');el.innerHTML=`<div class="account-layout${S.admin?' has-moderator':''}"><section class="account-card account-personal"><h3>${esc(S.user.nome)}</h3>${S.admin?`<section class="account-box-progress-section"><h4>Contagem de corações</h4><p class="muted">A busca começa quando você ativar a contagem. Ela vale para as cartas visíveis nas boxes.</p><button type="button" class="soft-button" data-heartcounts-toggle aria-pressed="${S.heartCountsVisible}">${S.heartCountsVisible?'Ocultar':'Mostrar'} contagem de corações</button></section><section class="account-box-progress-section"><h4>Preços das cartas</h4><p class="muted" id="priceExportStatus">${staticPriceMode()?`${Object.keys(S.priceDrafts).length} alteração(ões) pendente(s) de publicação.`:'Faça a primeira exportação para gerar o arquivo prices.json.'}</p><div class="chips"><button type="button" class="soft-button" id="priceJsonExport">⬇️ Exportar preços JSON</button>${staticPriceMode()?'<button type="button" class="soft-button" id="priceJsonClean">Limpar já publicadas</button>':''}</div><small class="muted">Depois, substitua prices.json no GitHub pelo arquivo exportado.</small></section>`:'' }<h4>Meu checklist</h4><div class="chips"><button class="soft-button" data-act="export">⬇️ Exportar checklist (.json)</button> <label class="soft-button">⬆️ Importar checklist<input type="file" accept=".json,application/json" data-import hidden></label></div><div class="chips">${authProviders.includes('google.com')?'<span class="tag">Google conectado</span>':'<button type="button" class="soft-button" data-google-link>Conectar com Google</button>'}</div>${canRemovePassword?'<div class="account-password-removal"><p class="muted">Remova o login por senha desta conta para entrar somente com o Google.</p><button type="button" class="soft-button" data-auth-action="remove-password">Remover login por senha</button></div>':''}<section class="account-box-progress-section"><button type="button" class="soft-button account-box-progress-toggle" aria-expanded="false" aria-controls="accountBoxProgress"><span>Progresso das boxes</span><span class="account-box-progress-chevron" aria-hidden="true">⌄</span></button><div id="accountBoxProgress" class="account-box-progress-grid" hidden>${accountBoxProgressMarkup()}</div></section><button class="soft-button" id="out">Sair</button></section>${S.admin?'<aside class="account-card account-moderator"><h3>Moderação</h3><div id="users"></div></aside>':''}</div>`;$('#out').onclick=()=>A.signOut(auth);const heartToggle=el.querySelector('[data-heartcounts-toggle]');if(heartToggle)heartToggle.onclick=()=>{S.heartCountsVisible=!S.heartCountsVisible;account();redraw()};const priceExport=el.querySelector('#priceJsonExport');if(priceExport)priceExport.onclick=exportPriceJson;const priceClean=el.querySelector('#priceJsonClean');if(priceClean)priceClean.onclick=clearPublishedPriceDrafts;if(S.admin&&staticPriceMode()&&priceDraftUid!==S.user?.uid)loadPriceDrafts().then(ok=>{if(ok)account()});const toggle=el.querySelector('.account-box-progress-toggle'),progress=$('#accountBoxProgress');toggle.onclick=()=>{progress.hidden=!progress.hidden;toggle.setAttribute('aria-expanded',String(!progress.hidden));toggle.querySelector('.account-box-progress-chevron').textContent=progress.hidden?'⌄':'⌃'};const googleLink=el.querySelector('[data-google-link]');if(googleLink)googleLink.onclick=()=>authenticateWithGoogle(true);const removePassword=el.querySelector('[data-auth-action="remove-password"]');if(removePassword)removePassword.onclick=async()=>{if(!S.admin||!auth.currentUser)return;if(!confirm('Remover o login por usuário e senha desta conta? Depois, você poderá entrar somente com o Google.'))return;removePassword.disabled=true;try{const current=auth.currentUser;await A.unlink(current,'password');await current.reload();toast('Login por senha removido; o Google continua conectado.');account()}catch(err){console.error(err);removePassword.disabled=false;toast('Não foi possível remover o login por senha.')} };if(S.admin&&$('#conta').classList.contains('active'))users();return}
   el.innerHTML=`<form class="account-card account-login-form"><p>${sharedDivisionId?'Para ver e reservar esta divisão, entre ou crie uma conta.':'A conta é opcional.'}</p><div class="account-login-fields"><input class="control" name="u" placeholder="Usuário" autocomplete="username" required><input class="control" name="p" type="password" placeholder="Senha (mín. 6)" minlength="6" required>${first?'<input class="control" name="p2" type="password" placeholder="Repita a senha" required>':''}</div>
@@ -511,11 +511,10 @@ async function authenticateWithGoogle(linkExisting){
   }
 }
 function users(){
-  $('#users').innerHTML='<h3>Usuários</h3><input class="control" id="usq" placeholder="Pesquisar usuário (começo do nome)" autocomplete="off"><div id="usr"></div><div id="sellerRequests"></div>';
+  $('#users').innerHTML='<h3>Usuários</h3><input class="control" id="usq" placeholder="Pesquisar usuário (começo do nome)" autocomplete="off"><div id="usr"></div>';
   let t;$('#usq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>findUsers(e.target.value),300)};
   $('#usr').onclick=userAction;
-  loadSellerRequests();
-}
+  }
 async function findUsers(q){
   const out=$('#usr');q=q.trim().toLowerCase();if(!out)return;
   if(!q){out.innerHTML='';return}
@@ -542,14 +541,8 @@ async function userAction(e){
     else if(act=='del'){
       if(!confirm(`Excluir ${nome}? O perfil e a coleção dele são apagados e a conta fica bloqueada.`))return;
       const w=F.writeBatch(db);w.delete(F.doc(db,'usuarios',uid));w.delete(F.doc(db,'colecoes',uid));w.set(F.doc(db,'lojas',uid),{ativo:false,atualizado:F.serverTimestamp()},{merge:true});w.delete(F.doc(db,'solicitacoes_loja',uid));w.set(F.doc(db,'banidos',uid),{nome,excluido:true,t:F.serverTimestamp()});await w.commit()}
-    toast('Pronto.');findUsers($('#usq').value);loadSellerRequests();drawStore();
+    toast('Pronto.');findUsers($('#usq').value);drawStore();
   }catch(err){console.error(err);toast('Não foi possível concluir.')}
-}
-async function loadSellerRequests(){
-  const el=$('#sellerRequests');if(!el||!S.admin||!db)return;
-  try{const s=await F.getDocs(F.query(F.collection(db,'solicitacoes_loja'),F.where('status','==','pendente')));
-    el.innerHTML='<h3 style="margin-top:20px">Solicitações para a Loja</h3>'+(s.docs.map(d=>{const a=d.data();return `<div class="shop-admin-request"><b>${esc(a.nome)}</b><p>Contato: ${esc(a.contato)} · Trocas: ${a.aceitaTroca?'sim':'não'}</p>${a.apresentacao?`<p>${esc(a.apresentacao)}</p>`:''}<div class="user-actions"><button class="soft-button" data-shop-admin="approve" data-uid="${esc(d.id)}">Aprovar vendedor</button><button class="soft-button danger" data-shop-admin="reject" data-uid="${esc(d.id)}">Recusar</button></div></div>`}).join('')||'<p class="muted">Nenhuma solicitação pendente.</p>')
-  }catch(err){console.error(err);el.innerHTML='<p class="muted">Não foi possível carregar as solicitações.</p>'}
 }
 async function sellers(){return drawStore()}
 const shopMoney=c=>money((Number(c)||0)/100),shopCard=code=>cards.get(code);
@@ -579,16 +572,16 @@ async function drawStore(){
   const el=$('#storeContent');if(!el)return;
   if(!el.dataset.bound){el.dataset.bound='1';el.addEventListener('click',shopClick);el.addEventListener('input',shopInput);el.addEventListener('change',shopChange);el.addEventListener('keydown',shopKeydown)}
   if(!db){el.innerHTML='<div class="shop-banner"><div><b>Loja temporariamente indisponível</b><p>Não foi possível conectar ao Firebase. Tente novamente mais tarde.</p></div></div>';return}
-  const logged=S.user&&!S.user.anon;let request=null;
-  if(logged)try{request=(await F.getDoc(F.doc(db,'solicitacoes_loja',S.user.uid))).data()||null}catch{}
-  SHOP.request=request;
+  if(!S.user||S.user.anon){el.innerHTML='<div class="empty-state"><div class="empty-inner"><h3>Acesse sua conta</h3><p>A Loja está disponível para pessoas com conta.</p><button class="primary-button" data-shop="account">Entrar ou criar conta</button></div></div>';return}
   if(SHOP.page==='seller'&&SHOP.sellerId)return drawShopSeller();
-  el.innerHTML=`<div class="shop-banner"><div><b>Quer anunciar suas cartas?</b><p>Para aparecer como vendedor, crie uma conta e faça sua solicitação.</p>${request?.status==='pendente'?'<p class="shop-note">Sua solicitação está aguardando análise.</p>':''}</div>${logged&&!S.admin&&!request?.status?.includes('aprov')?`<button class="primary-button" data-shop="request">${request?.status==='pendente'?'Solicitação enviada':'Solicitar para ser vendedor'}</button>`:''}</div><div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
+  el.innerHTML=`<div class="shop-directory-tools"><label for="shopSellerSearch">Pesquisar vendedor</label><input class="control" id="shopSellerSearch" data-shop-seller-search type="search" value="${esc(SHOP.sellerQuery)}" placeholder="Nome do vendedor" autocomplete="off"></div><div id="shopSellers"><p class="muted">Carregando vendedores…</p></div>`;
+  if(SHOP.directoryFetchedAt&&Date.now()-SHOP.directoryFetchedAt<30_000){renderShopDirectory();return}
   try{
     const [snap,orderSnap]=await Promise.all([F.getDocs(F.query(F.collection(db,'lojas'),F.where('ativo','==',true))),F.getDoc(F.doc(db,'meta','sellerOrder'))]);
     SHOP.sellerOrder=Array.isArray(orderSnap.data()?.uids)?orderSnap.data().uids:[];
     SHOP.profiles=snap.docs.map(d=>({uid:d.id,...d.data()}));
-    SHOP.directoryRows=SHOP.profiles.map(p=>({p,offers:SHOP.profileOffers[p.uid]||[]}));renderShopDirectory();
+    SHOP.directoryRows=SHOP.profiles.map(p=>({p,offers:SHOP.profileOffers[p.uid]||[]}));
+    SHOP.directoryFetchedAt=Date.now();renderShopDirectory();
   }catch(err){console.error(err);const out=$('#shopSellers');if(out)out.innerHTML='<p class="muted">Não foi possível carregar a Loja.</p>'}
 }
 async function loadShopOffers(uid){
@@ -599,6 +592,13 @@ async function loadShopOffers(uid){
   SHOP.offerPending.set(uid,task);return task;
 }
 const shopOffersCached=uid=>Object.prototype.hasOwnProperty.call(SHOP.profileOffers,uid)&&Date.now()-(SHOP.profileOfferTimes[uid]||0)<PRICE_CACHE_TTL;
+function cacheShopWanted(uid,items){SHOP.wantedLists[uid]=items;SHOP.wantedTimes[uid]=Date.now()}
+async function loadShopWanted(uid){
+  if(Object.prototype.hasOwnProperty.call(SHOP.wantedLists,uid)&&Date.now()-(SHOP.wantedTimes[uid]||0)<PRICE_CACHE_TTL)return SHOP.wantedLists[uid];
+  if(SHOP.wantedPending.has(uid))return SHOP.wantedPending.get(uid);
+  const task=(async()=>{try{const snap=await F.getDocs(F.collection(db,'lojas',uid,'quer')),items=snap.docs.map(d=>d.data());cacheShopWanted(uid,items);return items}catch(err){console.warn('Não foi possível carregar as cartas procuradas pelo vendedor.',err);throw err}finally{SHOP.wantedPending.delete(uid)}})();
+  SHOP.wantedPending.set(uid,task);return task;
+}
 function cacheShopOffers(uid,offers){
   SHOP.profileOffers[uid]=offers;SHOP.profileOfferTimes[uid]=Date.now();
   const row=SHOP.directoryRows.find(x=>x.p.uid===uid);if(row)row.offers=offers;
@@ -634,8 +634,7 @@ async function openShopSeller(uid,manage=false){
     if(cached)profile=cached.p;
     else{const p=await F.getDoc(F.doc(db,'lojas',uid));if(!p.exists())return toast('Esse anúncio não está disponível.');profile={uid,...p.data()}}
     offers=await loadShopOffers(uid);
-    let wanted=[];
-    if(profile.aceitaTroca)try{const w=await F.getDocs(F.collection(db,'lojas',uid,'quer'));wanted=w.docs.map(d=>d.data())}catch(err){console.warn('Não foi possível carregar as cartas procuradas pelo vendedor.',err)}
+    const wanted=profile.aceitaTroca?await loadShopWanted(uid):[];
     SHOP.page='seller';SHOP.sellerId=uid;SHOP.manage=manage;SHOP.profile=profile;SHOP.offers=offers;SHOP.wantedCards=wanted;SHOP.mode='Venda';SHOP.step='select';SHOP.q='';SHOP.box='';SHOP.rarity='';SHOP.cart={};SHOP.have={};SHOP.want={};SHOP.pendingPhoto='';SHOP.pickedCodes=[];drawShopSeller();
   }catch(err){console.error('Falha ao abrir anúncio da Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou o acesso a este anúncio. Confira as regras publicadas.':'Não foi possível abrir o anúncio.')}
 }
@@ -811,7 +810,7 @@ async function adminDeleteShop(uid){
     const batch=F.writeBatch(db);
     batch.delete(F.doc(db,'lojas',uid));if(userDoc.exists())batch.update(userRef,{loja:false});if(requestDoc.exists())batch.update(requestRef,{status:'removida',revisado:F.serverTimestamp()});
     await batch.commit();
-    SHOP.profiles=SHOP.profiles.filter(p=>p.uid!==uid);delete SHOP.profileOffers[uid];delete SHOP.profileOfferTimes[uid];SHOP.directoryRows=SHOP.directoryRows.filter(x=>x.p.uid!==uid);
+    SHOP.profiles=SHOP.profiles.filter(p=>p.uid!==uid);delete SHOP.profileOffers[uid];delete SHOP.profileOfferTimes[uid];delete SHOP.wantedLists[uid];delete SHOP.wantedTimes[uid];SHOP.directoryFetchedAt=0;SHOP.directoryRows=SHOP.directoryRows.filter(x=>x.p.uid!==uid);
     if(SHOP.sellerId===uid){SHOP.page='list';SHOP.sellerId='';SHOP.manage=false;SHOP.profile=null;SHOP.offers=[];SHOP.wantedCards=[]}
     toast('Loja excluída.');await drawStore();
   }catch(err){console.error('Falha ao excluir loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a exclusão. Confira as regras publicadas.':'Não foi possível excluir a loja.')}
@@ -826,7 +825,7 @@ function changeShopQuantity(code,delta){
 async function addShopWanted(){
   const p=SHOP.profile,codes=[...new Set(SHOP.pickedCodes)];if(!p||!(S.admin||S.user?.uid===p.uid)||!codes.length)return toast('Pesquise e selecione uma ou mais cartas primeiro.');
   if(codes.length>450)return toast('Selecione até 450 cartas por vez.');
-  try{const batch=F.writeBatch(db);codes.forEach(code=>batch.set(F.doc(db,'lojas',p.uid,'quer',id(code)),{codigo:code}));await batch.commit();SHOP.wantedCards=SHOP.wantedCards.filter(c=>!codes.includes(c.codigo)).concat(codes.map(codigo=>({codigo})));SHOP.pickedCodes=[];drawShopSeller();toast(`${codes.length} carta${codes.length===1?'':'s'} adicionada${codes.length===1?'':'s'} à lista de trocas.`)}
+  try{const batch=F.writeBatch(db);codes.forEach(code=>batch.set(F.doc(db,'lojas',p.uid,'quer',id(code)),{codigo:code}));await batch.commit();SHOP.wantedCards=SHOP.wantedCards.filter(c=>!codes.includes(c.codigo)).concat(codes.map(codigo=>({codigo})));cacheShopWanted(p.uid,SHOP.wantedCards);SHOP.pickedCodes=[];drawShopSeller();toast(`${codes.length} carta${codes.length===1?'':'s'} adicionada${codes.length===1?'':'s'} à lista de trocas.`)}
   catch(err){console.error('Falha ao adicionar cartas procuradas na Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a alteração. Confira as regras publicadas.':'Não foi possível adicionar as cartas.')}
 }
 async function syncWishlistToShopWanted(){
@@ -843,12 +842,12 @@ async function syncWishlistToShopWanted(){
       const ref=F.doc(db,'lojas',p.uid,'quer',id(code));operations.push({type:'set',ref,value:{codigo:code,wishlist:true}});next.set(code,{codigo:code,wishlist:true});added++;
     }
     for(let i=0;i<operations.length;i+=450){const batch=F.writeBatch(db);operations.slice(i,i+450).forEach(op=>op.type==='delete'?batch.delete(op.ref):batch.set(op.ref,op.value));await batch.commit()}
-    SHOP.wantedCards=[...next.values()];drawShopSeller();
+    SHOP.wantedCards=[...next.values()];cacheShopWanted(p.uid,SHOP.wantedCards);drawShopSeller();
     toast(added||removed?`${added} adicionada${added===1?'':'s'} da Wishlist e ${removed} removida${removed===1?'':'s'} da lista de trocas.`:'A lista de trocas já está sincronizada com sua Wishlist.');
   }catch(err){console.error('Falha ao sincronizar Wishlist com as trocas:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou o acesso à Wishlist ou a gravação. Confira as regras publicadas.':`Não foi possível sincronizar a Wishlist (${err?.code||'erro'}).`)}
   finally{if(button?.isConnected){button.disabled=false;button.textContent='Sincronizar Wishlist'}}
 }
-async function removeShopWanted(code){const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;try{await F.deleteDoc(F.doc(db,'lojas',p.uid,'quer',id(code)));SHOP.wantedCards=SHOP.wantedCards.filter(c=>c.codigo!==code);drawShopSeller()}catch(err){console.error('Falha ao remover carta procurada na Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a remoção. Confira as regras publicadas.':'Não foi possível remover a carta.')}}
+async function removeShopWanted(code){const p=SHOP.profile;if(!p||!(S.admin||S.user?.uid===p.uid))return;try{await F.deleteDoc(F.doc(db,'lojas',p.uid,'quer',id(code)));SHOP.wantedCards=SHOP.wantedCards.filter(c=>c.codigo!==code);cacheShopWanted(p.uid,SHOP.wantedCards);drawShopSeller()}catch(err){console.error('Falha ao remover carta procurada na Loja:',err);toast(err?.code==='permission-denied'?'O Firebase bloqueou a remoção. Confira as regras publicadas.':'Não foi possível remover a carta.')}}
 function shopInput(e){
   if(e.target.matches('[data-shop-search]')){SHOP.q=e.target.value;renderShopResults()}
   if(e.target.matches('[data-shop-seller-search]')){SHOP.sellerQuery=e.target.value;clearTimeout(shopDirectorySearchTimer);shopDirectorySearchTimer=setTimeout(renderShopDirectory,300)}
@@ -866,7 +865,7 @@ function shopChange(e){
 }
 async function shopClick(e){
   const b=e.target.closest('[data-shop]');if(!b)return;const act=b.dataset.shop,code=b.dataset.code;
-  if(act==='request')return openShopRequest();
+  if(act==='account')return go('conta');
   if(act==='reorder-seller')return reorderShopSeller(b.dataset.uid,Number(b.dataset.delta));
   if(act==='open')return openShopSeller(b.dataset.uid,false);
   if(act==='manage'){const uid=b.dataset.uid||SHOP.sellerId;if(SHOP.page==='seller'&&SHOP.sellerId===uid){SHOP.manage=!SHOP.manage;return drawShopSeller()}return openShopSeller(uid,true)}
@@ -904,25 +903,6 @@ async function shopClick(e){
   if(act==='add-wanted')return addShopWanted();
   if(act==='sync-wishlist')return syncWishlistToShopWanted();
   if(act==='remove-wanted')return removeShopWanted(code);
-}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-shop-admin]');if(b)approveShopRequest(b.dataset.uid,b.dataset.shopAdmin==='approve')});
-function openShopRequest(){
-  if(!S.user||S.user.anon){toast('Crie uma conta ou entre para solicitar.');go('conta');return}
-  const old=SHOP.request||{},d=$('#shopRequestDlg')||document.body.appendChild(document.createElement('dialog'));d.id='shopRequestDlg';
-  d.innerHTML=`<div class="account-card" style="width:min(520px,92vw)"><h3>Solicitar perfil de vendedor</h3><p class="muted">A equipe revisará a solicitação antes do anúncio aparecer na Loja.</p><label class="muted">WhatsApp com DDD</label><input class="control" id="srContact" type="tel" inputmode="tel" maxlength="22" value="${esc(old.contato||'')}" placeholder="(11) 99999-9999"><label class="muted">Aceita trocas?</label><select class="control" id="srTrade"><option value="no"${old.aceitaTroca?'':' selected'}>Não</option><option value="yes"${old.aceitaTroca?' selected':''}>Sim</option></select><label class="muted">Texto do anúncio (opcional)</label><textarea class="control" id="srBio" maxlength="600" rows="4" style="height:auto;padding:10px" placeholder="Conte algo sobre as cartas ou como prefere combinar.">${esc(old.apresentacao||'')}</textarea><p><button class="primary-button" id="srSend">Enviar solicitação</button> <button class="soft-button" id="srCancel">Cancelar</button></p></div>`;
-  d.querySelector('#srCancel').onclick=()=>d.close();d.querySelector('#srSend').onclick=async()=>{
-    const contact=d.querySelector('#srContact').value.trim();if(!validShopContact(contact))return toast('Informe um número de WhatsApp válido com DDD.');
-    d.querySelector('#srSend').disabled=true;
-    try{const ref=F.doc(db,'solicitacoes_loja',S.user.uid);await F.setDoc(ref,{uid:S.user.uid,nome:S.user.nome,contato,aceitaTroca:d.querySelector('#srTrade').value==='yes',apresentacao:d.querySelector('#srBio').value.trim(),status:'pendente',t:F.serverTimestamp()});d.close();toast('Solicitação enviada para análise.');drawStore()}
-    catch(err){console.error('Falha ao enviar solicitação de vendedor:',err);d.querySelector('#srSend').disabled=false;const detail=String(err?.code||err?.message||'erro').replace('firestore/','').slice(0,100);toast(detail.includes('permission-denied')||detail.toLowerCase().includes('permission')?'O Firebase bloqueou o envio (permission-denied). Verifique a regra solicitacoes_loja.':`Não foi possível enviar a solicitação (${detail}).`)}
-  };d.showModal();
-}
-async function approveShopRequest(uid,approve){
-  try{const ref=F.doc(db,'solicitacoes_loja',uid),snap=await F.getDoc(ref);if(!snap.exists())return toast('Solicitação não encontrada.');const a=snap.data(),batch=F.writeBatch(db);
-    batch.update(ref,{status:approve?'aprovada':'recusada',revisado:F.serverTimestamp()});
-    if(approve){batch.update(F.doc(db,'usuarios',uid),{loja:true});batch.set(F.doc(db,'lojas',uid),{nome:a.nome,contato:a.contato,aceitaTroca:a.aceitaTroca,apresentacao:a.apresentacao||'',foto:'',destaques:[],ativo:true,atualizado:F.serverTimestamp()})}
-    await batch.commit();toast(approve?'Vendedor aprovado.':'Solicitação recusada.');loadSellerRequests();drawStore();
-  }catch(err){console.error(err);toast('Não foi possível atualizar a solicitação.')}
 }
 async function apagarPergunta(b){
   if(!confirm('Apagar esta pergunta e todas as respostas?'))return;
