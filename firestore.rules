@@ -126,7 +126,29 @@ service cloud.firestore {
      (request.resource.data.n == resource.data.n + 1 && !curtiu(c) && vaiCurtir(c)) ||
      (request.resource.data.n == resource.data.n - 1 && curtiu(c) && !vaiCurtir(c)));
   }
-  match /colecoes/{u} { allow read: if eu(u); allow create, update: if eu(u) && !banido(); allow delete: if eu(u) || admin(); }
+  function nascimentoInicialValido() {
+   return !('nascimento' in request.resource.data)
+    ? !('nascimentoAlteracoes' in request.resource.data)
+    : request.resource.data.nascimento is string && request.resource.data.nascimentoAlteracoes == 0;
+  }
+  function nascimentoAtualizacaoValida() {
+   let tinhaData = 'nascimento' in resource.data;
+   let temData = 'nascimento' in request.resource.data;
+   let alteracoesAntes = resource.data.get('nascimentoAlteracoes', 0);
+   let alteracoesDepois = request.resource.data.get('nascimentoAlteracoes', 0);
+   return (!tinhaData && !temData && !('nascimentoAlteracoes' in request.resource.data))
+    || (tinhaData && temData && request.resource.data.nascimento == resource.data.nascimento
+      && alteracoesDepois == alteracoesAntes)
+    || (!tinhaData && temData && request.resource.data.nascimento is string && alteracoesDepois == 0)
+    || (tinhaData && temData && request.resource.data.nascimento != resource.data.nascimento
+      && alteracoesDepois is int && alteracoesDepois == alteracoesAntes + 1 && alteracoesDepois <= 1);
+  }
+  match /colecoes/{u} {
+   allow read: if eu(u);
+   allow create: if eu(u) && !banido() && nascimentoInicialValido();
+   allow update: if eu(u) && !banido() && nascimentoAtualizacaoValida();
+   allow delete: if admin();
+  }
   match /banidos/{u} { allow get: if eu(u) || admin(); allow list: if admin(); allow write: if admin(); }
   match /precos/{c} { allow read, write: if admin(); }
   match /precos_pendentes/{c} { allow read, write: if admin(); }
