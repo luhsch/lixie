@@ -914,7 +914,7 @@ function openShopRequest(){
     const contact=d.querySelector('#srContact').value.trim();if(!validShopContact(contact))return toast('Informe um número de WhatsApp válido com DDD.');
     d.querySelector('#srSend').disabled=true;
     try{const ref=F.doc(db,'solicitacoes_loja',S.user.uid);await F.setDoc(ref,{uid:S.user.uid,nome:S.user.nome,contato,aceitaTroca:d.querySelector('#srTrade').value==='yes',apresentacao:d.querySelector('#srBio').value.trim(),status:'pendente',t:F.serverTimestamp()});d.close();toast('Solicitação enviada para análise.');drawStore()}
-    catch(err){console.error(err);d.querySelector('#srSend').disabled=false;const code=String(err?.code||'').replace('firestore/','');toast(code==='permission-denied'?'O Firebase bloqueou o envio. Verifique as regras da coleção solicitacoes_loja.':`Não foi possível enviar a solicitação${code?` (${code})`:''}.`)}
+    catch(err){console.error('Falha ao enviar solicitação de vendedor:',err);d.querySelector('#srSend').disabled=false;const detail=String(err?.code||err?.message||'erro').replace('firestore/','').slice(0,100);toast(detail.includes('permission-denied')||detail.toLowerCase().includes('permission')?'O Firebase bloqueou o envio (permission-denied). Verifique a regra solicitacoes_loja.':`Não foi possível enviar a solicitação (${detail}).`)}
   };d.showModal();
 }
 async function approveShopRequest(uid,approve){
