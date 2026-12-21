@@ -7,6 +7,8 @@ service cloud.firestore {
   function admin() { return logado() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
   function banido() { return logado() && exists(/databases/$(db)/documents/banidos/$(request.auth.uid)); }
   function meuNome() { return request.auth.token.email.split('@')[0]; }
+  function nomePermitido(nome) {
+   return nome is string && nome.matches('(?i)^[a-z0-9_]{3,20}
   function vendedor(u) {
    return (exists(/databases/$(db)/documents/usuarios/$(u)) && get(/databases/$(db)/documents/usuarios/$(u)).data.loja == true)
     || (exists(/databases/$(db)/documents/lojas/$(u)) && get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true);
@@ -15,7 +17,173 @@ service cloud.firestore {
   match /admins/{u} { allow get: if eu(u); }
   match /usuarios/{u} {
    allow read: if eu(u) || admin() || resource.data.loja == true;
-   allow create: if eu(u) && request.resource.data.loja == false && request.resource.data.nome == meuNome();
+   allow create: if eu(u) && request.resource.data.loja == false && request.resource.data.nome == meuNome() && nomePermitido(request.resource.data.nome);
+   allow update: if admin();
+   allow delete: if admin();
+   match /desejos/{c} {
+    allow read: if eu(u);
+    allow create: if eu(u) && !banido() && total(c) == antes(c) + 1;
+    allow delete: if eu(u) && !banido() && total(c) == antes(c) - 1;
+   }
+  }
+  match /solicitacoes_loja/{u} {
+   allow read: if eu(u) || admin();
+   allow create, update: if admin() || (eu(u) && !banido()
+    && request.resource.data.keys().hasOnly(['uid','nome','contato','aceitaTroca','apresentacao','status','t'])
+    && request.resource.data.uid == u && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
+    && request.resource.data.contato is string && request.resource.data.contato.size() >= 5 && request.resource.data.contato.size() <= 180
+    && request.resource.data.aceitaTroca is bool && request.resource.data.apresentacao is string
+    && request.resource.data.apresentacao.size() <= 600 && request.resource.data.status == 'pendente'
+    && request.resource.data.t == request.time);
+   allow delete: if admin();
+  }
+  match /lojas/{u} {
+   allow read: if eu(u) || admin() || resource.data.ativo == true;
+   allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
+    && request.resource.data.keys().hasOnly(['nome','contato','aceitaTroca','apresentacao','foto','destaques','ativo','atualizado'])
+    && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
+    && request.resource.data.contato is string && request.resource.data.contato.size() <= 180
+    && request.resource.data.aceitaTroca is bool && request.resource.data.apresentacao is string
+    && request.resource.data.apresentacao.size() <= 600 && request.resource.data.foto is string
+    && request.resource.data.foto.size() <= 400000 && request.resource.data.destaques is list
+    && request.resource.data.destaques.size() <= 3 && request.resource.data.ativo == true
+    && request.resource.data.atualizado == request.time);
+   allow delete: if admin();
+   match /ofertas/{c} {
+    allow read: if eu(u) || admin() || get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true;
+    allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
+     && request.resource.data.keys().hasOnly(['codigo','preco','quantidade','checklist'])
+     && request.resource.data.codigo == c && request.resource.data.preco is int
+     && request.resource.data.preco >= 0 && request.resource.data.preco <= 100000000
+     && request.resource.data.quantidade is int && request.resource.data.quantidade >= 0
+     && request.resource.data.quantidade <= 999
+     && (!('checklist' in request.resource.data) || request.resource.data.checklist is bool)
+     && (request.resource.data.quantidade > 0 || ('checklist' in request.resource.data && request.resource.data.checklist == true)));
+    allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
+   }
+   match /quer/{c} {
+    allow read: if eu(u) || admin() || get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true;
+    allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
+     && request.resource.data.keys().hasOnly(['codigo','wishlist']) && request.resource.data.codigo == c
+     && (!('wishlist' in request.resource.data) || request.resource.data.wishlist is bool));
+    allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
+   }
+  }
+  match /divisoes/{d} {
+   allow read: if conta() && !banido();
+   allow create: if admin() && request.resource.data.keys().hasOnly(['box','preco','total','reservados','organizador','telefone','cidade','estado','prazo','etapa','criado','criadoPor'])
+    && request.resource.data.box is string && request.resource.data.preco is int && request.resource.data.preco > 0
+    && request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 999
+    && request.resource.data.reservados == 0 && request.resource.data.organizador is string
+    && request.resource.data.telefone is string && request.resource.data.cidade is string
+    && request.resource.data.cidade.size() > 0 && request.resource.data.cidade.size() <= 60
+    && request.resource.data.estado is string && request.resource.data.estado.matches('^[A-Z]{2}$')
+    && request.resource.data.prazo is timestamp
+    && request.resource.data.etapa == 'aguardando' && request.resource.data.criadoPor == request.auth.uid;
+   allow update: if admin() || (conta() && !banido()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservados'])
+    && request.resource.data.reservados is int && request.resource.data.reservados >= 0
+    && request.resource.data.reservados <= resource.data.total
+    && existsAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid))
+    && getAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.qtd == request.resource.data.reservados - resource.data.reservados
+    && getAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.status == 'aguardando_pagamento')
+    || (conta() && !banido() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservados'])
+    && existsAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid))
+    && getAfter(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.status == 'expirada'
+    && request.resource.data.reservados == resource.data.reservados - get(/databases/$(db)/documents/divisoes/$(d)/reservas/$(request.auth.uid)).data.qtd);
+   allow delete: if admin();
+   match /reservas/{u} {
+    allow read: if (eu(u) && conta() && !banido()) || admin();
+    allow create: if eu(u) && conta() && !banido() && request.resource.data.keys().hasOnly(['uid','nome','qtd','status','criado','prazo'])
+     && request.resource.data.uid == u && request.resource.data.nome == meuNome() && request.resource.data.qtd is int
+     && request.resource.data.qtd > 0 && request.resource.data.qtd <= 99 && request.resource.data.status == 'aguardando_pagamento'
+     && request.resource.data.criado == request.time
+     && request.resource.data.prazo == getAfter(/databases/$(db)/documents/divisoes/$(d)).data.prazo
+     && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.prazo > request.time
+     && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.reservados <= getAfter(/databases/$(db)/documents/divisoes/$(d)).data.total;
+    allow update: if admin() || (eu(u) && conta() && !banido() && resource.data.status == 'aguardando_pagamento'
+     && resource.data.prazo < request.time && request.resource.data.status == 'expirada'
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+     && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.reservados == get(/databases/$(db)/documents/divisoes/$(d)).data.reservados - resource.data.qtd)
+     || (eu(u) && conta() && !banido() && resource.data.status in ['expirada','cancelada']
+     && request.resource.data.keys().hasOnly(['uid','nome','qtd','status','criado','prazo'])
+     && request.resource.data.uid == u && request.resource.data.nome == meuNome() && request.resource.data.qtd is int
+     && request.resource.data.qtd > 0 && request.resource.data.qtd <= 99 && request.resource.data.status == 'aguardando_pagamento'
+     && request.resource.data.criado == request.time
+     && request.resource.data.prazo == getAfter(/databases/$(db)/documents/divisoes/$(d)).data.prazo
+     && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.prazo > request.time
+     && getAfter(/databases/$(db)/documents/divisoes/$(d)).data.reservados <= getAfter(/databases/$(db)/documents/divisoes/$(d)).data.total);
+    allow delete: if admin();
+   }
+  }
+  function antes(c) { return exists(/databases/$(db)/documents/coracoes/$(c)) ? get(/databases/$(db)/documents/coracoes/$(c)).data.n : 0; }
+  function total(c) { return getAfter(/databases/$(db)/documents/coracoes/$(c)).data.n; }
+  function curtiu(c) { return exists(/databases/$(db)/documents/usuarios/$(request.auth.uid)/desejos/$(c)); }
+  function vaiCurtir(c) { return existsAfter(/databases/$(db)/documents/usuarios/$(request.auth.uid)/desejos/$(c)); }
+
+  match /coracoes/{c} {
+   allow read: if admin();
+   allow create: if logado() && request.resource.data.n == 1 && !curtiu(c) && vaiCurtir(c);
+   allow update: if logado() && (
+     (request.resource.data.n == resource.data.n + 1 && !curtiu(c) && vaiCurtir(c)) ||
+     (request.resource.data.n == resource.data.n - 1 && curtiu(c) && !vaiCurtir(c)));
+  }
+  function nascimentoInicialValido() {
+   return !('nascimento' in request.resource.data)
+    ? !('nascimentoAlteracoes' in request.resource.data)
+    : request.resource.data.nascimento is string && request.resource.data.nascimentoAlteracoes == 0;
+  }
+  function nascimentoAtualizacaoValida() {
+   let tinhaData = 'nascimento' in resource.data;
+   let temData = 'nascimento' in request.resource.data;
+   let alteracoesAntes = resource.data.get('nascimentoAlteracoes', 0);
+   let alteracoesDepois = request.resource.data.get('nascimentoAlteracoes', 0);
+   return (!tinhaData && !temData && !('nascimentoAlteracoes' in request.resource.data))
+    || (tinhaData && temData && request.resource.data.nascimento == resource.data.nascimento
+      && alteracoesDepois == alteracoesAntes)
+    || (!tinhaData && temData && request.resource.data.nascimento is string && alteracoesDepois == 0)
+    || (tinhaData && temData && request.resource.data.nascimento != resource.data.nascimento
+      && alteracoesDepois is int && alteracoesDepois == alteracoesAntes + 1 && alteracoesDepois <= 1);
+  }
+  match /colecoes/{u} {
+   allow read: if eu(u);
+   allow create: if eu(u) && !banido() && nascimentoInicialValido();
+   allow update: if eu(u) && !banido() && nascimentoAtualizacaoValida();
+   allow delete: if admin();
+  }
+  match /banidos/{u} { allow get: if eu(u) || admin(); allow list: if admin(); allow write: if admin(); }
+  match /precos/{c} { allow read, write: if admin(); }
+  match /precos_pendentes/{c} { allow read, write: if admin(); }
+  match /imagens/{c} { allow read: if true; allow write: if admin(); }
+  match /meta/{d} { allow read: if true; allow write: if admin(); }
+
+  function minha() { return !banido() && request.resource.data.uid == request.auth.uid && request.resource.data.nome is string
+    && request.resource.data.nome.size() <= 40 && request.resource.data.adm == admin() && request.resource.data.texto is string && request.resource.data.texto.size() <= 1500 && request.resource.data.t == request.time; }
+  match /limites/{u} {
+   allow create: if eu(u) && request.resource.data.t == request.time;
+   allow update: if eu(u) && request.resource.data.t == request.time && request.time > resource.data.t + duration.value(1, 'h');
+  }
+  match /perguntas/{p} {
+   allow read: if logado();
+   allow create: if logado() && minha() && getAfter(/databases/$(db)/documents/limites/$(request.auth.uid)).data.t == request.time;
+   allow delete: if admin();
+   match /respostas/{r} { allow read: if logado(); allow create: if logado() && minha(); allow delete: if admin(); }
+  }
+ }
+}
+)
+    && !nome.matches('(?i).*(nazi|hitler|nigga|nigger|kkk|fascis).*')
+    && !nome.matches('(?i).*(^|_)(puta|puto|putinha|putinhas|putaria|putarias|putao|putoes|merda|merdas|porra|porras|caralho|caralhos|foda|fodas|foder|fodase|fuck|fucker|fucking|shit|bitch|bitches|cunt|cunts)([0-9]+)?(_|$).*');
+  }
+  function vendedor(u) {
+   return (exists(/databases/$(db)/documents/usuarios/$(u)) && get(/databases/$(db)/documents/usuarios/$(u)).data.loja == true)
+    || (exists(/databases/$(db)/documents/lojas/$(u)) && get(/databases/$(db)/documents/lojas/$(u)).data.ativo == true);
+  }
+
+  match /admins/{u} { allow get: if eu(u); }
+  match /usuarios/{u} {
+   allow read: if eu(u) || admin() || resource.data.loja == true;
+   allow create: if eu(u) && request.resource.data.loja == false && request.resource.data.nome == meuNome() && nomePermitido(request.resource.data.nome);
    allow update: if admin();
    allow delete: if admin();
    match /desejos/{c} {
