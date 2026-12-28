@@ -913,30 +913,30 @@ async function shopClick(e){
   if(act==='sync-wishlist')return syncWishlistToShopWanted();
   if(act==='remove-wanted')return removeShopWanted(code);
 }
-const QA_LIST_TTL=5*60*1000,QA_ANSWER_TTL=30*60*1000;
-let questionListCache=null,questionListCacheAt=0,questionListPending=null;
-const questionAnswerCache=new Map();
-async function loadQuestionList(force=false){if(!force&&questionListCache&&Date.now()-questionListCacheAt<QA_LIST_TTL)return questionListCache;if(questionListPending)return questionListPending;questionListPending=(async()=>{const snap=await F.getDocs(F.query(F.collection(db,'perguntas'),F.orderBy('t','desc'),F.limit(50)));questionListCache=snap;questionListCacheAt=Date.now();return snap})();try{return await questionListPending}finally{questionListPending=null}}
+const QA_LIST_TTL=5*60*1000,QA_ANSWER_TTL=5*60*1000;
+let questionListCache=null,questionListCacheAt=0,questionListCacheKey='',questionListPending=null,questionListPendingKey='';
+const questionAnswerCache=new Map(),questionCacheKey=id=>`${S.user?.uid||'anon'}:${id}`;
+async function loadQuestionList(force=false){const key=`${S.user?.uid||'anon'}:${S.admin?'admin':'user'}`;if(!force&&questionListCache&&questionListCacheKey===key&&Date.now()-questionListCacheAt<QA_LIST_TTL)return questionListCache;if(questionListPending&&questionListPendingKey===key)return questionListPending;const col=F.collection(db,'perguntas'),query=S.admin?F.query(col,F.orderBy('t','desc'),F.limit(50)):F.query(col,F.where('uid','==',S.user.uid));const task=F.getDocs(query);questionListPending=task;questionListPendingKey=key;try{const snap=await task;if(S.user?.uid===key.split(':')[0]&&S.admin===(key.endsWith(':admin'))){questionListCache=snap;questionListCacheAt=Date.now();questionListCacheKey=key}return snap}finally{if(questionListPending===task){questionListPending=null;questionListPendingKey=''}}}
 async function apagarPergunta(b){
   if(!confirm('Apagar esta pergunta e todas as respostas?'))return;
   try{const id=b.dataset.id,rs=await F.getDocs(F.collection(db,'perguntas',id,'respostas'));
-    await Promise.all(rs.docs.map(r=>F.deleteDoc(r.ref)));await F.deleteDoc(F.doc(db,'perguntas',id));questionListCache=null;questionAnswerCache.delete(id);toast('Pergunta apagada.');qa(true)}
+    await Promise.all(rs.docs.map(r=>F.deleteDoc(r.ref)));await F.deleteDoc(F.doc(db,'perguntas',id));questionListCache=null;questionListCacheKey='';questionAnswerCache.delete(questionCacheKey(id));toast('Pergunta apagada.');qa(true)}
   catch(err){console.error(err);toast('Não foi possível apagar.')}
 }
 
 /* perguntas: 1 por hora (conferido pelas regras); respostas sem limite */
 async function qa(force=false){
   const el=$('#qa');if(!S.user){el.innerHTML='<p>Conectando…</p>';return}
-  const s=await loadQuestionList(force);
+  const s=await loadQuestionList(force),questionDocs=S.admin?s.docs:[...s.docs].sort((a,b)=>(b.data().t?.toMillis?.()||0)-(a.data().t?.toMillis?.()||0));
   el.innerHTML=`<div class="question-layout">
-    <section class="question-compose-card"><span class="question-kicker">Espaço da comunidade</span><h3>Tem uma dúvida?</h3><p class="question-intro">Pergunte sobre cartas, boxes ou coleções. A comunidade pode ajudar.</p>
+    <section class="question-compose-card"><span class="question-kicker">Espaço da comunidade</span><h3>Tem uma dúvida?</h3><p class="question-intro">${S.admin?'Você pode ver e responder todas as perguntas.':'Suas perguntas ficam visíveis para você e para os administradores.'}</p>
       ${S.user.anon?`<input class="control question-name" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:''}
       <form class="question-form" id="ask"><textarea class="control" maxlength="1500" required placeholder="Escreva sua pergunta..."></textarea><button class="primary-button">Publicar pergunta</button><p class="question-help">Você pode enviar uma pergunta por hora.</p></form>
     </section>
-    <section class="question-list"><div class="question-list-head"><div><span class="question-kicker">Conversas recentes</span><h3>Perguntas da comunidade</h3><p class="question-intro">Pesquise pelo assunto, personagem ou autor.</p></div><span class="question-count" id="questionCount">${s.size}</span></div>
+    <section class="question-list"><div class="question-list-head"><div><span class="question-kicker">${S.admin?'Moderação':'Seu histórico'}</span><h3>${S.admin?'Todas as perguntas':'Suas perguntas'}</h3><p class="question-intro">Pesquise pelo assunto, personagem ou autor.</p></div><span class="question-count" id="questionCount">${s.size}</span></div>
       <label class="question-search"><span aria-hidden="true">⌕</span><input class="control" id="questionSearch" type="search" placeholder="Buscar perguntas..." autocomplete="off"></label>
       <p class="question-no-results" id="questionNoResults" hidden>Nenhuma pergunta encontrada. Tente outro termo.</p>
-      <div class="question-rows" id="questionRows">${s.docs.map(d=>{const data=d.data(),search=norm(`${data.nome||''} ${data.texto||''}`);return `<article class="question-row" data-search="${esc(search)}"><div class="question-author"><span class="question-avatar" aria-hidden="true">${esc((data.nome||'A').slice(0,1).toUpperCase())}</span><h4>${esc(data.nome)}${data.adm?' <span class="question-admin">admin</span>':''}</h4></div><p class="question-text">${esc(data.texto)}</p><div class="question-actions"><button type="button" data-q="${d.id}" aria-expanded="false" aria-controls="thread-${d.id}">Ver respostas e responder</button>${S.admin?`<button type="button" class="question-delete" data-act="del" data-id="${d.id}">Apagar</button>`:''}</div><div class="thread-content" id="thread-${d.id}"></div></article>`}).join('')}</div>
+      <div class="question-rows" id="questionRows">${questionDocs.map(d=>{const data=d.data(),search=norm(`${data.nome||''} ${data.texto||''}`);return `<article class="question-row" data-search="${esc(search)}"><div class="question-author"><span class="question-avatar" aria-hidden="true">${esc((data.nome||'A').slice(0,1).toUpperCase())}</span><h4>${esc(data.nome)}${data.adm?' <span class="question-admin">admin</span>':''}</h4></div><p class="question-text">${esc(data.texto)}</p><div class="question-actions"><button type="button" data-q="${d.id}" aria-expanded="false" aria-controls="thread-${d.id}">Ver respostas${S.admin?' e responder':''}</button>${S.admin?`<button type="button" class="question-delete" data-act="del" data-id="${d.id}">Apagar</button>`:''}</div><div class="thread-content" id="thread-${d.id}"></div></article>`}).join('')}</div>
     </section>
   </div>`;
   if($('#qnome'))$('#qnome').oninput=e=>S.nome=e.target.value;
@@ -947,12 +947,12 @@ async function qa(force=false){
   el.querySelectorAll('[data-q]').forEach(b=>{
     async function open(force=false){
     const box=b.closest('.question-row').querySelector('.thread-content');
-    if(!force&&box.dataset.loaded==='true'){box.replaceChildren();box.dataset.loaded='false';b.textContent='Ver respostas e responder';b.setAttribute('aria-expanded','false');return}
-    const col=F.collection(db,'perguntas',b.dataset.q,'respostas');b.disabled=true;
-    try{let answers=questionAnswerCache.get(b.dataset.q);if(force||!answers||Date.now()-answers.at>=QA_ANSWER_TTL){const r=await F.getDocs(F.query(col,F.orderBy('t')));answers={at:Date.now(),items:r.docs.map(d=>d.data())};questionAnswerCache.set(b.dataset.q,answers)}
-      box.innerHTML=answers.items.map(d=>`<div class="thread-entry"><b>${esc(d.nome)}${d.adm?' · admin':''}</b>: ${esc(d.texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>';
+    if(!force&&box.dataset.loaded==='true'){box.replaceChildren();box.dataset.loaded='false';b.textContent=`Ver respostas${S.admin?' e responder':''}`;b.setAttribute('aria-expanded','false');return}
+    const col=F.collection(db,'perguntas',b.dataset.q,'respostas'),cacheKey=questionCacheKey(b.dataset.q);b.disabled=true;
+    try{let answers=questionAnswerCache.get(cacheKey);if(force||!answers||Date.now()-answers.at>=QA_ANSWER_TTL){const r=await F.getDocs(F.query(col,F.orderBy('t')));answers={at:Date.now(),items:r.docs.map(d=>d.data())};questionAnswerCache.set(cacheKey,answers)}
+      box.innerHTML=answers.items.map(d=>`<div class="thread-entry"><b>${esc(d.nome)}${d.adm?' · admin':''}</b>: ${esc(d.texto)}</div>`).join('')+(S.admin?'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>':'');
       box.dataset.loaded='true';b.textContent='⌃ Ocultar respostas';b.setAttribute('aria-expanded','true');
-      box.querySelector('form').onsubmit=async e=>{e.preventDefault();const input=e.target.querySelector('input');if(!input.value.trim())return;const submit=e.target.querySelector('button');submit.disabled=true;try{await F.addDoc(col,msg(input.value.trim()));await open(true)}catch(err){console.error(err);submit.disabled=false;toast('Não foi possível enviar a resposta.')}}
+      const replyForm=box.querySelector('form');if(replyForm)replyForm.onsubmit=async e=>{e.preventDefault();const input=e.target.querySelector('input');if(!input.value.trim())return;const submit=e.target.querySelector('button');submit.disabled=true;try{await F.addDoc(col,msg(input.value.trim()));await open(true)}catch(err){console.error(err);submit.disabled=false;toast('Não foi possível enviar a resposta.')}}
     }catch(err){console.error(err);toast('Não foi possível carregar as respostas.')}finally{b.disabled=false}
     }
     b.onclick=()=>open();
