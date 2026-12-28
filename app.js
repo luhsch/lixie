@@ -913,17 +913,21 @@ async function shopClick(e){
   if(act==='sync-wishlist')return syncWishlistToShopWanted();
   if(act==='remove-wanted')return removeShopWanted(code);
 }
+const QA_LIST_TTL=5*60*1000,QA_ANSWER_TTL=30*60*1000;
+let questionListCache=null,questionListCacheAt=0,questionListPending=null;
+const questionAnswerCache=new Map();
+async function loadQuestionList(force=false){if(!force&&questionListCache&&Date.now()-questionListCacheAt<QA_LIST_TTL)return questionListCache;if(questionListPending)return questionListPending;questionListPending=(async()=>{const snap=await F.getDocs(F.query(F.collection(db,'perguntas'),F.orderBy('t','desc'),F.limit(50)));questionListCache=snap;questionListCacheAt=Date.now();return snap})();try{return await questionListPending}finally{questionListPending=null}}
 async function apagarPergunta(b){
   if(!confirm('Apagar esta pergunta e todas as respostas?'))return;
   try{const id=b.dataset.id,rs=await F.getDocs(F.collection(db,'perguntas',id,'respostas'));
-    await Promise.all(rs.docs.map(r=>F.deleteDoc(r.ref)));await F.deleteDoc(F.doc(db,'perguntas',id));toast('Pergunta apagada.');qa()}
+    await Promise.all(rs.docs.map(r=>F.deleteDoc(r.ref)));await F.deleteDoc(F.doc(db,'perguntas',id));questionListCache=null;questionAnswerCache.delete(id);toast('Pergunta apagada.');qa(true)}
   catch(err){console.error(err);toast('Não foi possível apagar.')}
 }
 
 /* perguntas: 1 por hora (conferido pelas regras); respostas sem limite */
-async function qa(){
+async function qa(force=false){
   const el=$('#qa');if(!S.user){el.innerHTML='<p>Conectando…</p>';return}
-  const s=await F.getDocs(F.query(F.collection(db,'perguntas'),F.orderBy('t','desc'),F.limit(50)));
+  const s=await loadQuestionList(force);
   el.innerHTML=`<div class="question-layout">
     <section class="question-compose-card"><span class="question-kicker">Espaço da comunidade</span><h3>Tem uma dúvida?</h3><p class="question-intro">Pergunte sobre cartas, boxes ou coleções. A comunidade pode ajudar.</p>
       ${S.user.anon?`<input class="control question-name" id="qnome" maxlength="40" placeholder="Seu nome (opcional)" value="${esc(S.nome||'')}">`:''}
@@ -939,14 +943,14 @@ async function qa(){
   $('#questionSearch').oninput=e=>{const q=norm(e.target.value.trim());let visible=0;el.querySelectorAll('.question-row').forEach(row=>{const match=!q||row.dataset.search.includes(q);row.hidden=!match;if(match)visible++});$('#questionNoResults').hidden=visible>0;$('#questionCount').textContent=q?`${visible}/${s.size}`:String(s.size)};
   const msg=texto=>({texto,adm:S.admin,nome:S.user.anon?(S.nome?.trim()||'Anônimo'):S.user.nome,uid:S.user.uid,t:F.serverTimestamp()});
   $('#ask').onsubmit=async e=>{e.preventDefault();const w=F.writeBatch(db);w.set(F.doc(F.collection(db,'perguntas')),msg(e.target[0].value.trim()));w.set(F.doc(db,'limites',S.user.uid),{t:F.serverTimestamp()});
-    try{await w.commit();qa()}catch{toast('Você já perguntou na última hora.')}};
+    try{await w.commit();questionListCache=null;await qa(true)}catch{toast('Você já perguntou na última hora.')}};
   el.querySelectorAll('[data-q]').forEach(b=>{
     async function open(force=false){
     const box=b.closest('.question-row').querySelector('.thread-content');
     if(!force&&box.dataset.loaded==='true'){box.replaceChildren();box.dataset.loaded='false';b.textContent='Ver respostas e responder';b.setAttribute('aria-expanded','false');return}
     const col=F.collection(db,'perguntas',b.dataset.q,'respostas');b.disabled=true;
-    try{const r=await F.getDocs(F.query(col,F.orderBy('t')));
-      box.innerHTML=r.docs.map(d=>`<div class="thread-entry"><b>${esc(d.data().nome)}${d.data().adm?' · admin':''}</b>: ${esc(d.data().texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>';
+    try{let answers=questionAnswerCache.get(b.dataset.q);if(force||!answers||Date.now()-answers.at>=QA_ANSWER_TTL){const r=await F.getDocs(F.query(col,F.orderBy('t')));answers={at:Date.now(),items:r.docs.map(d=>d.data())};questionAnswerCache.set(b.dataset.q,answers)}
+      box.innerHTML=answers.items.map(d=>`<div class="thread-entry"><b>${esc(d.nome)}${d.adm?' · admin':''}</b>: ${esc(d.texto)}</div>`).join('')+'<form><input class="control" required maxlength="1500" placeholder="Escreva uma resposta"><button type="submit" class="soft-button">Responder</button></form>';
       box.dataset.loaded='true';b.textContent='⌃ Ocultar respostas';b.setAttribute('aria-expanded','true');
       box.querySelector('form').onsubmit=async e=>{e.preventDefault();const input=e.target.querySelector('input');if(!input.value.trim())return;const submit=e.target.querySelector('button');submit.disabled=true;try{await F.addDoc(col,msg(input.value.trim()));await open(true)}catch(err){console.error(err);submit.disabled=false;toast('Não foi possível enviar a resposta.')}}
     }catch(err){console.error(err);toast('Não foi possível carregar as respostas.')}finally{b.disabled=false}
