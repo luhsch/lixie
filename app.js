@@ -557,15 +557,13 @@ async function userAction(e){
   const bt=e.target.closest('[data-u]');if(!bt)return;
   const row=bt.closest('.user-row'),uid=row.dataset.uid,nome=row.querySelector('b').textContent,act=bt.dataset.u;
   try{
-    if(act=='loja'){const enable=row.dataset.loja!='1';await F.updateDoc(F.doc(db,'usuarios',uid),{loja:enable});
-      if(enable){const ref=F.doc(db,'lojas',uid),old=(await F.getDoc(ref)).data()||{};if(!old.ativo)await F.setDoc(ref,{nome,contato:old.contato||'',aceitaTroca:old.aceitaTroca||false,apresentacao:old.apresentacao||'',foto:old.foto||'',destaques:old.destaques||[],ativo:true,atualizado:F.serverTimestamp()})}
-      else await F.setDoc(F.doc(db,'lojas',uid),{ativo:false,atualizado:F.serverTimestamp()},{merge:true});drawStore()}
+    if(act=='loja'){const enable=row.dataset.loja!='1';await F.updateDoc(F.doc(db,'usuarios',uid),{loja:enable});if(staticShopMode()){const base=PUBLISHED_SHOP.sellers?.[uid]||{},profile={...base,nome,contato:base.contato||'',aceitaTroca:!!base.aceitaTroca,apresentacao:base.apresentacao||'',foto:base.foto||'',destaques:base.destaques||[],ativo:enable};await saveShopPending(uid,profile,base.offers||[],base.wanted||[],!enable)}else if(enable){const ref=F.doc(db,'lojas',uid),old=(await F.getDoc(ref)).data()||{};if(!old.ativo)await F.setDoc(ref,{nome,contato:old.contato||'',aceitaTroca:old.aceitaTroca||false,apresentacao:old.apresentacao||'',foto:old.foto||'',destaques:old.destaques||[],ativo:true,atualizado:F.serverTimestamp()})}else await F.setDoc(F.doc(db,'lojas',uid),{ativo:false,atualizado:F.serverTimestamp()},{merge:true});drawStore()}
     else if(act=='ban'){
       if(row.dataset.ban=='1')await F.deleteDoc(F.doc(db,'banidos',uid));
       else{if(!confirm(`Banir ${nome}?`))return;await F.setDoc(F.doc(db,'banidos',uid),{nome,t:F.serverTimestamp()})}}
     else if(act=='del'){
       if(!confirm(`Excluir ${nome}? O perfil e a coleção dele são apagados e a conta fica bloqueada.`))return;
-      const w=F.writeBatch(db);w.delete(F.doc(db,'usuarios',uid));w.delete(F.doc(db,'colecoes',uid));w.set(F.doc(db,'lojas',uid),{ativo:false,atualizado:F.serverTimestamp()},{merge:true});w.delete(F.doc(db,'solicitacoes_loja',uid));w.set(F.doc(db,'banidos',uid),{nome,excluido:true,t:F.serverTimestamp()});await w.commit()}
+      const w=F.writeBatch(db);w.delete(F.doc(db,'usuarios',uid));w.delete(F.doc(db,'colecoes',uid));if(staticShopMode())w.set(F.doc(db,'loja_pendentes',uid),{uid,deleted:true,profile:{},offers:[],wanted:[],updatedAt:Date.now()});else w.set(F.doc(db,'lojas',uid),{ativo:false,atualizado:F.serverTimestamp()},{merge:true});w.delete(F.doc(db,'solicitacoes_loja',uid));w.set(F.doc(db,'banidos',uid),{nome,excluido:true,t:F.serverTimestamp()});await w.commit()}
     toast('Pronto.');findUsers($('#usq').value);drawStore();
   }catch(err){console.error(err);toast('Não foi possível concluir.')}
 }
