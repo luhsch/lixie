@@ -1,4 +1,4 @@
-const CACHE_NAME='lixie-pwa-v90';
+const CACHE_NAME='lixie-pwa-v91';
 const BASE=self.registration.scope;
 const OFFLINE=new URL('./offline.html',BASE).href;
 const CORE=[
@@ -32,7 +32,7 @@ self.addEventListener('fetch',event=>{
     }).catch(()=>caches.match(request).then(saved=>saved||caches.match(CORE[0])||caches.match(OFFLINE))));
     return;
   }
-  if(url.pathname.endsWith('/prices.json')){
+  if(['/prices.json','/content.json','/pullrates.json'].some(path=>url.pathname.endsWith(path))){
     event.respondWith(fetch(request,{cache:'no-store'}).then(response=>{
       if(response.ok)caches.open(CACHE_NAME).then(cache=>cache.put(request,response.clone()));
       return response;
