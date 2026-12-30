@@ -74,6 +74,16 @@ service cloud.firestore {
     allow delete: if admin() || (eu(u) && !banido() && vendedor(u));
    }
   }
+  match /loja_pendentes/{u} {
+   allow read: if admin() || eu(u);
+   allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
+    && request.resource.data.uid == u
+    && request.resource.data.profile is map
+    && request.resource.data.offers is list && request.resource.data.offers.size() <= 5000
+    && request.resource.data.wanted is list && request.resource.data.wanted.size() <= 5000
+    && request.resource.data.deleted is bool);
+   allow delete: if admin();
+  }
   match /divisoes/{d} {
    allow read: if conta() && !banido();
    allow create: if admin() && request.resource.data.keys().hasOnly(['box','preco','total','reservados','organizador','telefone','cidade','estado','prazo','etapa','criado','criadoPor'])
