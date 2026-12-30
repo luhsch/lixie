@@ -43,10 +43,12 @@ service cloud.firestore {
   match /lojas/{u} {
    allow read: if eu(u) || admin() || resource.data.ativo == true;
    allow create, update: if admin() || (eu(u) && !banido() && vendedor(u)
-    && request.resource.data.keys().hasOnly(['nome','contato','aceitaTroca','apresentacao','foto','destaques','ativo','atualizado'])
+    && request.resource.data.keys().hasOnly(['nome','contato','aceitaTroca','minimoCompra','apresentacao','foto','destaques','ativo','atualizado'])
     && request.resource.data.nome is string && request.resource.data.nome.size() <= 40
     && request.resource.data.contato is string && request.resource.data.contato.size() <= 180
-    && request.resource.data.aceitaTroca is bool && request.resource.data.apresentacao is string
+    && request.resource.data.aceitaTroca is bool
+    && (!('minimoCompra' in request.resource.data) || (request.resource.data.minimoCompra is int && request.resource.data.minimoCompra >= 0 && request.resource.data.minimoCompra <= 10000000))
+    && request.resource.data.apresentacao is string
     && request.resource.data.apresentacao.size() <= 600 && request.resource.data.foto is string
     && request.resource.data.foto.size() <= 400000 && request.resource.data.destaques is list
     && request.resource.data.destaques.size() <= 3 && request.resource.data.ativo == true
